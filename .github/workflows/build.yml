@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -42,7 +42,7 @@ jobs:
   # Installs the APK on a real Android image, starts it and plays a few seconds.
   device:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -67,7 +67,7 @@ jobs:
   # Keeps one rolling pre-release whose link always has the newest tested APK.
   release:
     needs: device
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions: { contents: write }
     steps:
       - uses: actions/download-artifact@v4
@@ -84,7 +84,7 @@ jobs:
   pages:
     needs: build
     if: github.ref == 'refs/heads/main' && !github.event.repository.private
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions: { pages: write, id-token: write }
     environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
     steps:
