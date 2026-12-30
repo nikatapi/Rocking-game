@@ -3,9 +3,9 @@ export const EIGHTH = 0.215
 let ctx: AudioContext | null = null, master: GainNode, musicBus: GainNode, fxBus: GainNode, noise: AudioBuffer
 let drive: WaveShaperNode, droneGain: GainNode, seaGain: GainNode
 export let muted = false
-export type Mood = 'title' | 'shore' | 'river' | 'cave' | 'boss1' | 'boss2' | 'boss3' | 'calm' | 'grey' | 'dream' | 'act1' | 'act2' | 'act3' | 'melody' | 'mirror' | 'tune1' | 'tune2' | 'tune3' | 'data' | 'server' | 'algo1' | 'algo2' | 'algo3'
+export type Mood = 'title' | 'shore' | 'river' | 'cave' | 'boss1' | 'boss2' | 'boss3' | 'calm' | 'grey' | 'dream' | 'act1' | 'act2' | 'act3' | 'melody' | 'mirror' | 'tune1' | 'tune2' | 'tune3' | 'data' | 'server' | 'algo1' | 'algo2' | 'algo3' | 'map' | 'under' | 'carto1' | 'carto2' | 'carto3'
 /** Eighths per bar. A list means a new random length each bar. */
-const BAR: Record<Mood, number | number[]> = { title: 7, shore: 7, river: 7, cave: 7, calm: 7, boss1: 8, boss2: 7, boss3: [5, 7, 9], grey: 10, dream: 10, act1: 7, act2: 9, act3: 10, melody: 12, mirror: 12, tune1: 12, tune2: 12, tune3: 12, data: 8, server: 8, algo1: 8, algo2: 8, algo3: [6, 8, 10] }
+const BAR: Record<Mood, number | number[]> = { title: 7, shore: 7, river: 7, cave: 7, calm: 7, boss1: 8, boss2: 7, boss3: [5, 7, 9], grey: 10, dream: 10, act1: 7, act2: 9, act3: 10, melody: 12, mirror: 12, tune1: 12, tune2: 12, tune3: 12, data: 8, server: 8, algo1: 8, algo2: 8, algo3: [6, 8, 10], map: 10, under: 10, carto1: 10, carto2: 7, carto3: [7, 10, 5] }
 let mood: Mood = 'title'
 const f = (m: number) => 440 * 2 ** ((m - 69) / 12)
 
@@ -46,7 +46,7 @@ export function background(hidden: boolean) { if (ctx) void (hidden ? ctx.suspen
 export function toggleMute() { muted = !muted; if (ctx) master.gain.setTargetAtTime(muted ? 0 : 0.8, ctx.currentTime, 0.02) }
 export function setMood(m: Mood) {
   mood = m; if (!ctx) return
-  const lv: Record<Mood, [number, number]> = { title: [.11, .1], shore: [.1, .1], river: [.08, .08], cave: [.15, .02], boss1: [.03, .03], boss2: [.06, .03], boss3: [.09, .04], calm: [.13, .1], grey: [0, .035], dream: [0, .02], act1: [0, .03], act2: [0, .03], act3: [0, .03], melody: [.05, .025], mirror: [.05, .025], tune1: [.03, .02], tune2: [.04, .02], tune3: [.07, .02], data: [.02, .02], server: [.06, .01], algo1: [.02, .02], algo2: [.03, .02], algo3: [.04, .02] }
+  const lv: Record<Mood, [number, number]> = { title: [.11, .1], shore: [.1, .1], river: [.08, .08], cave: [.15, .02], boss1: [.03, .03], boss2: [.06, .03], boss3: [.09, .04], calm: [.13, .1], grey: [0, .035], dream: [0, .02], act1: [0, .03], act2: [0, .03], act3: [0, .03], melody: [.05, .025], mirror: [.05, .025], tune1: [.03, .02], tune2: [.04, .02], tune3: [.07, .02], data: [.02, .02], server: [.06, .01], algo1: [.02, .02], algo2: [.03, .02], algo3: [.04, .02], map: [.04, .05], under: [.13, .01], carto1: [.05, .02], carto2: [.06, .02], carto3: [.08, .02] }
   droneGain.gain.setTargetAtTime(lv[m][0], ctx.currentTime, 0.6); seaGain.gain.setTargetAtTime(lv[m][1], ctx.currentTime, 0.6)
 }
 
@@ -103,6 +103,7 @@ function play(step: number, bar: number, t: number) {
   const b = bar % 8, long = bar % 16 >= 8
   if (mood === 'grey' || mood === 'dream' || mood.startsWith('act')) return theatre(s, b, bar, t)
   if (mood === 'melody' || mood === 'mirror' || mood.startsWith('tune')) return twins(s, bar, t)
+  if (mood === 'map' || mood === 'under' || mood.startsWith('carto')) return fable(s, bar, t)
   if (mood === 'data' || mood === 'server' || mood.startsWith('algo')) return machine(s, bar, t)
   if (mood.startsWith('boss')) {
     if (mood === 'boss1') {
@@ -180,6 +181,23 @@ function twins(s: number, bar: number, t: number) {
   const a = step2midi(4 + n * up + (boss ? 7 : 0)), h = step2midi(4 + n * up + 2 * up + (boss ? 7 : 0))
   tone(musicBus, 'sawtooth', f(a) * sour, t, .42, .11, { cut: 2800, vib: true, atk: .012 }); tone(musicBus, 'sawtooth', f(h) / sour, t, .42, .07, { cut: 2400, vib: true, atk: .012 })
 }
+// The fable: D dorian in 5/4, plucked strings and a wooden flute that never turns the same corner twice.
+const F_CH = [[50,57,62,65],[48,55,60,64],[43,55,59,62],[45,57,60,64],[50,57,62,65],[53,60,65,69],[48,55,64,67],[45,55,61,64]]
+const F_TUNE = [[74,_,77,76,_,74,_,69,_,_],[72,_,76,_,79,_,76,74,_,_],[71,_,_,74,_,79,_,78,79,_],[76,_,_,_,_,72,71,69,_,_],[74,_,77,_,81,_,79,77,_,76],[77,_,_,81,_,84,_,81,_,_],[79,_,76,_,72,_,74,76,_,_],[73,_,_,76,_,_,69,_,_,_]]
+const CARTO = [38,_,45,38,41,_,40,36,_,37]
+function fable(s: number, bar: number, t: number) {
+  const b = bar % 8, c = F_CH[b]
+  if (mood.startsWith('carto')) {
+    const r = CARTO[s]; if (r) { for (const i of [0, 7]) tone(drive, 'sawtooth', f(r + i), t, .24, .24); bassNote(r - 12 < 28 ? r : r - 12, t, .3) }
+    if (s === 0 || s === 5) { kick(t); tone(musicBus, 'square', f(38), t, .06, .08) } else if (s === 3 || s === 8) snare(t, .24); hat(t, .05)
+    tone(musicBus, 'square', f(c[(s * 3) % 4] + (mood === 'carto3' ? 24 : 12)), t, .09, .045, { atk: .003 }); return
+  }
+  const deep = mood === 'under', n = c[[0, 2, 3, 1, 2, 0, 3, 2, 1, 2][s]]
+  tone(musicBus, 'triangle', f(n + 12), t, deep ? .8 : .28, deep ? .1 : .14, { atk: .003 }); if (!deep) tone(musicBus, 'square', f(n + 24), t, .06, .025, { atk: .002 })
+  if (s === 0 || s === 6 && !deep) bassNote(c[0] - 12 < 33 ? c[0] : c[0] - 12, t, .6)
+  if (!deep) { if (s === 0 || s === 6) kick(t, .45); if (s === 3 || s === 8) snare(t, .1); if (s % 2 === 0) hat(t, .03) }
+  const m = F_TUNE[b][s]; if (m && (deep ? bar % 4 === 0 : bar % 16 > 1)) tone(musicBus, 'sine', f(deep ? m - 12 : m), t, deep ? 1.1 : .42, .17, { vib: true, atk: .035 })
+}
 // The machine: A minor in 4/4, clean arpeggio, dry beat, and a tune that enters every other phrase.
 const D_CH = [[57,60,64,67],[53,57,60,64],[48,55,60,64],[55,59,62,66],[57,60,64,71],[50,57,60,65],[53,57,60,67],[52,56,59,62]]
 const D_TUNE = [[76,_,_,74,72,_,71,_],[72,_,_,_,69,_,_,_],[67,_,72,_,76,_,74,_],[74,_,71,_,_,_,_,_],[76,_,_,79,76,_,74,_],[77,_,_,76,74,_,72,_],[72,_,_,_,79,_,76,_],[76,_,74,_,71,_,68,_]]
@@ -220,6 +238,8 @@ export const sfx = {
   voice: () => { for (const [m, d] of [[62, 1.02], [65, .97], [70, 1.03]]) tone(fxBus, 'sawtooth', f(m) * d, at(), .42, .1, { cut: 1500, vib: true, to: f(m + 1) * d, atk: .03 }) },
   drum: (n: number) => { tone(fxBus, 'sine', 210 - n * 9, at(), .28, .55, { to: 60 }); hiss(fxBus, at(), .06, .2, 'bandpass', 1800) },
   paste: () => { hiss(fxBus, at(), .07, .3, 'highpass', 3000); hiss(fxBus, at() + .06, .06, .22, 'bandpass', 1800) },
+  fold: () => { hiss(fxBus, at(), .1, .35, 'bandpass', 1400); hiss(fxBus, at() + .09, .05, .5, 'highpass', 2600); tone(fxBus, 'triangle', f(62), at() + .08, .3, .2, { to: f(74) }) },
+  rub: () => { for (const i of [0, .09, .18]) hiss(fxBus, at() + i, .07, .2, 'bandpass', 900) },
   ok: () => [76, 83].forEach((m, i) => tone(fxBus, 'square', f(m), at() + i * .06, .07, .07)),
   zap: () => { tone(fxBus, 'sawtooth', 1400, at(), .3, .1, { to: 200, cut: 3000 }); hiss(fxBus, at(), .25, .12, 'highpass', 2400) },
   key: (n: number) => { const m = [57, 60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84][n % 12]; tone(fxBus, 'triangle', f(m), at(), .9, .3); tone(fxBus, 'sine', f(m + 12), at(), .5, .08) },
