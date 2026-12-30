@@ -40,6 +40,7 @@ export class StageScene extends Phaser.Scene {
   constructor() { super('stage') }
 
   create(d: StageData) {
+    console.info('rk:stage ' + d.id) // test/device.sh waits for this
     Object.assign(this, { d, foes: [], rivers: [], dice: [], hazards: [], flags: [], pickups: [], skies: [], toast: undefined, panel: undefined, panelNow: -1, talkers: [], hud: [], hudRec: [], layers: [], hp: MAXHP, got: new Set(), wantPause: false, world: 0, duo: [], gusts: [], pans: [], plates: [], kegs: [], leaves: [], pagesLeft: 2, windows: [], beams: [], keysDown: new Set(), keyNow: -1, doorT: 0, turn: 0, tone: undefined, toneNow: 0, swapT: 0, helpers: STAGES.filter(o => o.id !== d.id && complete(o)), hasBass: false, deaths: 0, clock: 0, boss: null, bossState: 'none', gate: undefined, paused: false, busy: false, done: false, npc: undefined, msg: undefined, inv: 0, bassCd: 0, shotCd: 0, stun: 0, face: 1, bubbleNow: '', mood: d.power.kind === 'light' ? 'grey' : d.power.kind === 'voice' ? 'melody' : d.power.kind === 'paste' ? 'data' : 'shore' })
     clearPresses(); audio.setMood(this.mood); this.beat.reset()
     const W = d.width * T, H = d.height * T

@@ -22,6 +22,7 @@ class Title extends Phaser.Scene {
   pick = -1; name!: Phaser.GameObjects.Text; info!: Phaser.GameObjects.Text
   constructor() { super('title') }
   create() {
+    console.info('rk:title')
     clearPresses(); audio.setMood('title')
     this.add.image(0, 0, 'sky').setOrigin(0)
     this.clouds = this.add.tileSprite(0, 10, 480, 128, 'clouds').setOrigin(0)
