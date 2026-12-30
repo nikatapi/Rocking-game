@@ -49,7 +49,7 @@ export function setMood(m: Mood) {
 }
 
 function tone(bus: AudioNode, type: OscillatorType, hz: number, t: number, len: number, vol: number, o: { cut?: number; vib?: boolean; to?: number; atk?: number } = {}) {
-  if (!ctx) return
+  if (!ctx || !Number.isFinite(hz)) return // A wrong note must never stop the game loop.
   const osc = ctx.createOscillator(), g = ctx.createGain(); osc.type = type; osc.frequency.setValueAtTime(hz, t)
   if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t + len)
   if (o.vib) { const v = ctx.createOscillator(), vg = ctx.createGain(); v.frequency.value = 5.2; vg.gain.value = hz * 0.007; v.connect(vg); vg.connect(osc.frequency); v.start(t); v.stop(t + len + .1) }
@@ -95,7 +95,9 @@ export class Beat {
     }
   }
 }
-function play(s: number, bar: number, t: number) {
+function play(step: number, bar: number, t: number) {
+  // The mood can change mid-bar, so a 9-beat boss bar may still be running when a 7-beat tune takes over.
+  const s = mood === 'boss3' ? step : step % (mood === 'boss1' ? 8 : 7)
   const b = bar % 8, long = bar % 16 >= 8
   if (mood.startsWith('boss')) {
     if (mood === 'boss1') {
