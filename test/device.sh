@@ -3,6 +3,7 @@
 set -euo pipefail
 pkg=io.github.nikatapi.rockinggame
 adb install -r rocking-game.apk
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -c
 adb shell am start -W -n $pkg/.MainActivity
 fail() { echo "::error::$1"; adb logcat -d | grep -E "rk:|chromium:|AndroidRuntime|ANR in|Input dispatching timed out|lowmemorykiller|am_kill|am_crash|Process $pkg|$pkg.*(died|crash|ANR)" | tail -40 || true; exit 1; }
@@ -17,8 +18,16 @@ state() {
   adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | sort -u || true; adb shell dumpsys window displays | grep -oE 'cur=[0-9]+x[0-9]+' | head -1 || true
   adb exec-out screencap -p > s1.png; sleep 0.4; adb exec-out screencap -p > s2.png; if cmp -s s1.png s2.png; then echo "screen: frozen"; else echo "screen: animating"; fi
 }
+# Android's one-time "Viewing full screen" notice covers the app until its button is pressed.
+got_it() {
+  adb shell dumpsys window | grep mCurrentFocus | grep -q ImmersiveModeConfirmation || return 0
+  local box; box=$(adb exec-out uiautomator dump /dev/tty 2>/dev/null | grep -oE '<node[^>]*(resource-id="android:id/ok"|text="Got it")[^>]*' | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | head -1 | grep -oE '[0-9]+' | tr '\n' ' ' || true)
+  if [ -n "$box" ]; then set -- $box; echo "Pressing Got it at $(( ($1 + $3) / 2 )),$(( ($2 + $4) / 2 ))"; adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); else echo "Got it button not found, sending Enter"; adb shell input keyevent TAB; adb shell input keyevent ENTER; fi
+  sleep 2
+}
 started=
-for n in 1 2 3 4; do
+for n in 1 2 3 4 5; do
+  got_it
   adb shell input tap $((W / 2)) $((H / 2)); if seen stage 10; then started=1; echo "Stage started on tap $n"; break; fi
   echo "Tap $n did nothing:"; now=$(state); echo "$now"
   # A slow system app can put a "not responding" dialog over the game. Never hide one about the game itself.
