@@ -1,0 +1,33 @@
+export type Key = 'left' | 'right' | 'jump' | 'throw' | 'bass' | 'pause' | 'mute'
+const map: Record<string, Key> = {
+  ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
+  Space: 'jump', KeyZ: 'jump', ArrowUp: 'jump', KeyW: 'jump',
+  KeyX: 'throw', KeyJ: 'throw', KeyC: 'bass', KeyK: 'bass',
+  Escape: 'pause', KeyP: 'pause', KeyM: 'mute',
+}
+export const held: Partial<Record<Key, boolean>> = {}
+const queue = new Set<Key>()
+export function press(k: Key) { if (!held[k]) queue.add(k); held[k] = true }
+export function release(k: Key) { held[k] = false }
+/** True once per physical press. */
+export function pressed(k: Key) { return queue.delete(k) }
+export function clearPresses() { queue.clear() }
+export function releaseAll() { for (const k of Object.keys(held) as Key[]) held[k] = false; queue.clear() }
+
+export function bindInput(onGesture: () => void) {
+  addEventListener('keydown', e => {
+    onGesture()
+    const k = map[e.code]; if (!k || e.ctrlKey || e.metaKey) return
+    e.preventDefault(); if (!e.repeat) press(k)
+  })
+  addEventListener('keyup', e => { const k = map[e.code]; if (k) release(k) })
+  addEventListener('blur', releaseAll)
+  addEventListener('pointerdown', onGesture)
+  document.querySelectorAll<HTMLButtonElement>('#pad button').forEach(b => {
+    const k = b.dataset.k as Key
+    b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('on'); press(k) })
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture'])
+      b.addEventListener(ev, () => { b.classList.remove('on'); release(k) })
+    b.addEventListener('contextmenu', e => e.preventDefault())
+  })
+}

@@ -1,0 +1,151 @@
+/** Everything is synthesised here. All melodies are original; nothing quotes a real recording. */
+export const EIGHTH = 0.215
+let ctx: AudioContext | null = null, master: GainNode, musicBus: GainNode, fxBus: GainNode, noise: AudioBuffer
+let drive: WaveShaperNode, droneGain: GainNode, seaGain: GainNode
+export let muted = false
+export type Mood = 'title' | 'shore' | 'river' | 'cave' | 'boss1' | 'boss2' | 'boss3' | 'calm'
+let mood: Mood = 'title'
+const f = (m: number) => 440 * 2 ** ((m - 69) / 12)
+
+export function unlock() {
+  if (ctx) { if (ctx.state !== 'running') void ctx.resume(); return }
+  try { ctx = new AudioContext() } catch { return }
+  const c = ctx
+  const comp = c.createDynamicsCompressor(); comp.connect(c.destination)
+  master = c.createGain(); master.gain.value = muted ? 0 : 0.8; master.connect(comp)
+  musicBus = c.createGain(); musicBus.gain.value = 0.62; musicBus.connect(master)
+  fxBus = c.createGain(); fxBus.gain.value = 0.75; fxBus.connect(master)
+  // Short feedback echo for air.
+  const d = c.createDelay(1), fb = c.createGain(), wet = c.createGain()
+  d.delayTime.value = EIGHTH * 1.5; fb.gain.value = 0.35; wet.gain.value = 0.22
+  musicBus.connect(d); d.connect(fb); fb.connect(d); d.connect(wet); wet.connect(master)
+  drive = c.createWaveShaper(); const curve = new Float32Array(512)
+  for (let i = 0; i < 512; i++) curve[i] = Math.tanh((i / 256 - 1) * 5)
+  drive.curve = curve; const dl = c.createBiquadFilter(); dl.type = 'lowpass'; dl.frequency.value = 2600
+  const dg = c.createGain(); dg.gain.value = 0.3; drive.connect(dl); dl.connect(dg); dg.connect(musicBus)
+  noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate)
+  const n = noise.getChannelData(0); for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1
+  // Sea: filtered noise with a slow swell.
+  const s = c.createBufferSource(); s.buffer = noise; s.loop = true
+  const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 500
+  seaGain = c.createGain(); seaGain.gain.value = 0.1
+  const lfo = c.createOscillator(), la = c.createGain(); lfo.frequency.value = 0.12; la.gain.value = 260
+  lfo.connect(la); la.connect(lp.frequency); lfo.start(); s.connect(lp); lp.connect(seaGain); seaGain.connect(master); s.start()
+  // Folk drone: open fifth, slightly out of tune with itself.
+  droneGain = c.createGain(); droneGain.gain.value = 0
+  const dlp = c.createBiquadFilter(); dlp.type = 'lowpass'; dlp.frequency.value = 420
+  for (const [m, det] of [[38, -7], [38, 6], [45, 3], [50, -4]]) {
+    const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f(m); o.detune.value = det; o.connect(dlp); o.start()
+  }
+  dlp.connect(droneGain); droneGain.connect(musicBus); setMood(mood)
+}
+export function toggleMute() { muted = !muted; if (ctx) master.gain.setTargetAtTime(muted ? 0 : 0.8, ctx.currentTime, 0.02) }
+export function setMood(m: Mood) {
+  mood = m; if (!ctx) return
+  const lv: Record<Mood, [number, number]> = { title: [.11, .1], shore: [.1, .1], river: [.08, .08], cave: [.15, .02], boss1: [.03, .03], boss2: [.06, .03], boss3: [.09, .04], calm: [.13, .1] }
+  droneGain.gain.setTargetAtTime(lv[m][0], ctx.currentTime, 0.6); seaGain.gain.setTargetAtTime(lv[m][1], ctx.currentTime, 0.6)
+}
+
+function tone(bus: AudioNode, type: OscillatorType, hz: number, t: number, len: number, vol: number, o: { cut?: number; vib?: boolean; to?: number; atk?: number } = {}) {
+  if (!ctx) return
+  const osc = ctx.createOscillator(), g = ctx.createGain(); osc.type = type; osc.frequency.setValueAtTime(hz, t)
+  if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t + len)
+  if (o.vib) { const v = ctx.createOscillator(), vg = ctx.createGain(); v.frequency.value = 5.2; vg.gain.value = hz * 0.007; v.connect(vg); vg.connect(osc.frequency); v.start(t); v.stop(t + len + .1) }
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + (o.atk ?? 0.006)); g.gain.exponentialRampToValueAtTime(0.0008, t + len)
+  if (o.cut) { const l = ctx.createBiquadFilter(); l.type = 'lowpass'; l.frequency.setValueAtTime(o.cut, t); l.frequency.exponentialRampToValueAtTime(Math.max(90, o.cut * .25), t + len); osc.connect(l); l.connect(g) } else osc.connect(g)
+  g.connect(bus); osc.start(t); osc.stop(t + len + 0.05)
+}
+function hiss(bus: AudioNode, t: number, len: number, vol: number, type: BiquadFilterType, hz: number) {
+  if (!ctx) return
+  const s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise
+  b.type = type; b.frequency.value = hz; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0008, t + len)
+  s.connect(b); b.connect(g); g.connect(bus); s.start(t, Math.random()); s.stop(t + len + .02)
+}
+const kick = (t: number, v = .8) => tone(musicBus, 'sine', 130, t, .22, v, { to: 38 })
+const snare = (t: number, v = .3) => { hiss(musicBus, t, .15, v, 'highpass', 1400); tone(musicBus, 'triangle', 190, t, .09, v, { to: 110 }) }
+const hat = (t: number, v = .07) => hiss(musicBus, t, .04, v, 'highpass', 7500)
+const bassNote = (m: number, t: number, v = .42, len = .34) => { tone(musicBus, 'sawtooth', f(m), t, len, v, { cut: 1100 }); tone(musicBus, 'sine', f(m), t, len, v * .8) }
+
+const _ = 0
+// 7/8, eight bars, D dorian/aeolian
+const TUNE = [
+  [69,_,_,74,_,72,_],[69,_,67,65,_,67,69],[70,_,_,74,_,77,_],[76,_,74,72,_,_,_],
+  [69,_,_,74,_,76,77],[76,_,74,72,_,69,_],[70,_,69,67,_,65,64],[62,_,_,_,_,_,_]]
+const LINE = [
+  [38,_,38,41,_,43,_],[38,_,45,43,_,41,36],[34,_,34,38,_,41,_],[36,_,43,40,_,36,40],
+  [38,_,38,41,_,43,_],[36,_,36,40,_,43,36],[34,_,34,38,_,31,33],[38,_,_,45,_,38,36]]
+const CHORDS = [[62,65,69],[62,65,69],[58,62,65],[60,64,67],[62,65,69],[60,64,67],[55,58,62],[62,65,69]]
+
+/** Steps in the current bar. The boss starts in rigid 4/4 and loses its grip on the metre. */
+export class Beat {
+  acc = 0; step = -1; bar = 0; len = 7
+  constructor(public onStep: (step: number, bar: number) => void = () => {}) {}
+  reset() { this.acc = EIGHTH; this.step = -1; this.bar = 0; this.len = this.pick() }
+  pick() { return mood === 'boss1' ? 8 : mood === 'boss3' ? [5, 7, 9][Math.floor(Math.random() * 3)] : 7 }
+  update(dt: number) {
+    this.acc += Math.min(dt, .1)
+    while (this.acc >= EIGHTH) {
+      this.acc -= EIGHTH
+      if (++this.step >= this.len) { this.step = 0; this.bar++; this.len = this.pick() }
+      // Constant 60ms latency absorbs frame jitter so the rhythm stays exact.
+      if (ctx && ctx.state === 'running') play(this.step, this.bar, ctx.currentTime + .06 - Math.min(this.acc, .05))
+      this.onStep(this.step, this.bar)
+    }
+  }
+}
+function play(s: number, bar: number, t: number) {
+  const b = bar % 8, long = bar % 16 >= 8
+  if (mood.startsWith('boss')) {
+    if (mood === 'boss1') {
+      tone(musicBus, 'square', s === 0 ? 1760 : 1175, t, .03, .1)
+      const r = [38,38,38,38,39,39,38,38][s] - (bar % 4 === 3 ? 2 : 0)
+      for (const i of [0, 7]) tone(drive, 'sawtooth', f(r + i), t, .17, .3)
+      bassNote(r, t, .3, .18); if (s % 2 === 0) kick(t); if (s === 2 || s === 6) snare(t); hat(t)
+    } else if (mood === 'boss2') {
+      const r = [38,_,38,44,_,43,39][s] - (bar % 4 === 3 && s > 2 ? 3 : 0)
+      if (r > 20) { for (const i of [0, 7, 12]) tone(drive, 'sawtooth', f(r + i), t, .3, .26); bassNote(r, t, .4) }
+      if (s === 0 || s === 3 || s === 6) kick(t); if (s === 2 || s === 5) snare(t); hat(t, .09)
+      if (long) lead(TUNE[b][s], t, .09)
+    } else {
+      const pool = [38, 39, 41, 44, 45, 48, 50], r = pool[Math.floor(Math.random() * pool.length)]
+      if (s === 0 || Math.random() < .62) { for (const i of [0, 6]) tone(drive, 'sawtooth', f(r + i), t, .25, .26); bassNote(r, t, .4) }
+      if (s === 0 || Math.random() < .4) kick(t); if (Math.random() < .35) snare(t, .25); hat(t, .1)
+      if (Math.random() < .4) tone(musicBus, 'triangle', f(r + 36 + (Math.random() - .5)), t, .5, .1)
+    }
+    return
+  }
+  if (mood === 'cave') {
+    if (s === 0 || s === 3 || s === 5) bassNote(LINE[b][s] || 38, t, .4, .5)
+    if (s === 0) kick(t, .6); if (s === 4 && bar % 2) hiss(musicBus, t, .5, .08, 'bandpass', 900)
+    if (bar % 2 === 0 && (s === 1 || s === 6)) tone(musicBus, 'sine', f(CHORDS[b][s % 3] + 12), t, 1.2, .1)
+    return
+  }
+  const ch = CHORDS[b]
+  if (s !== 1 && s !== 4) tone(musicBus, 'triangle', f(ch[[0, 0, 1, 2, 0, 1, 2][s]] + (s === 3 ? 12 : 0)), t, .5, .13)
+  if (mood === 'river') {
+    if (LINE[b][s]) bassNote(LINE[b][s], t)
+    if (s === 0 || s === 3) kick(t, .55); if (s === 5) snare(t, .16); hat(t, s % 2 ? .03 : .06)
+  }
+  if (mood === 'title' || mood === 'calm' || long) lead(TUNE[b][s], t, mood === 'river' ? .13 : .11)
+}
+function lead(m: number, t: number, v: number) { if (m) { tone(musicBus, 'triangle', f(m + 12), t, .62, v, { vib: true, atk: .04 }); tone(musicBus, 'square', f(m), t, .4, v * .16, { atk: .04 }) } }
+
+const at = () => (ctx ? ctx.currentTime : 0)
+export const sfx = {
+  jump: () => tone(fxBus, 'square', 230, at(), .13, .1, { to: 480 }),
+  throw: () => hiss(fxBus, at(), .1, .2, 'bandpass', 2600),
+  hit: () => { hiss(fxBus, at(), .09, .3, 'highpass', 1500); tone(fxBus, 'square', 320, at(), .08, .12, { to: 120 }) },
+  clink: () => tone(fxBus, 'square', 2100, at(), .06, .08, { to: 1500 }),
+  hurt: () => tone(fxBus, 'sawtooth', 300, at(), .3, .22, { to: 70 }),
+  splash: () => hiss(fxBus, at(), .5, .4, 'lowpass', 1300),
+  boom: () => { hiss(fxBus, at(), .4, .45, 'lowpass', 600); tone(fxBus, 'sine', 90, at(), .4, .6, { to: 30 }) },
+  crack: () => { for (let i = 0; i < 4; i++) hiss(fxBus, at() + i * .04, .08, .3, 'bandpass', 700 + i * 350) },
+  record: () => [62, 65, 69, 74, 77].forEach((m, i) => tone(fxBus, 'triangle', f(m + 12), at() + i * .07, .4, .2)),
+  heart: () => [69, 74].forEach((m, i) => tone(fxBus, 'triangle', f(m), at() + i * .08, .25, .22)),
+  check: () => [57, 62, 69].forEach((m, i) => tone(fxBus, 'triangle', f(m), at() + i * .09, .4, .16)),
+  dice: () => { for (let i = 0; i < 4; i++) tone(fxBus, 'square', 500 + Math.random() * 700, at() + i * .045, .03, .09) },
+  bass: () => {
+    const m = [26, 28, 29, 31, 33][Math.floor(Math.random() * 5)]
+    tone(fxBus, 'sawtooth', f(m + 12), at(), 1, .4, { cut: 900 }); tone(fxBus, 'sine', f(m), at(), 1.1, .8); tone(fxBus, 'triangle', f(m + 24), at(), .35, .15)
+  },
+}

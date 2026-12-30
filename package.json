@@ -1,0 +1,6 @@
+{
+  "name": "rocking-game", "private": true, "version": "0.1.0", "type": "module",
+  "scripts": { "dev": "vite", "check": "tsc --noEmit", "build": "tsc --noEmit && vite build", "test": "node test/playthrough.mjs 5 && node test/records.mjs && node test/realtime.mjs" },
+  "dependencies": { "@fontsource/press-start-2p": "^5.0.0", "phaser": "^3.90.0" },
+  "devDependencies": { "typescript": "^7.1.2", "vite": "^8.4.6", "vite-plugin-singlefile": "*" }
+}

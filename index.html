@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="el"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Η Κλεμμένη Λίστα · πιλοτική πίστα</title>
+<style>
+html,body{margin:0;height:100%;background:#0b1218;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#game{position:fixed;inset:0}
+canvas{image-rendering:pixelated}
+#pad{display:none}
+@media (pointer:coarse){
+ #pad{display:block}
+ #pad button{position:fixed;width:64px;height:64px;border-radius:50%;border:2px solid #ffffff55;background:#10202a99;color:#f3e9d2;font:8px 'Press Start 2P',monospace;padding:0;touch-action:none}
+ #pad button.on{background:#e0a03099}
+ #pad [data-k=left]{left:max(12px,env(safe-area-inset-left));bottom:28px}
+ #pad [data-k=right]{left:calc(max(12px,env(safe-area-inset-left)) + 76px);bottom:28px}
+ #pad [data-k=jump]{right:max(12px,env(safe-area-inset-right));bottom:24px}
+ #pad [data-k=throw]{right:calc(max(12px,env(safe-area-inset-right)) + 74px);bottom:24px}
+ #pad [data-k=bass]{right:calc(max(12px,env(safe-area-inset-right)) + 36px);bottom:96px}
+ @media (orientation:portrait){#game{bottom:190px}}
+}
+</style></head><body><div id="game"></div>
+<div id="pad"><button data-k="left" aria-label="Αριστερά">◀</button><button data-k="right" aria-label="Δεξιά">▶</button><button data-k="jump">ΑΛΜΑ</button><button data-k="throw">ΔΙΣΚΟΣ</button><button data-k="bass">ΜΠΑΣΟ</button></div>
+<script type="module" src="/src/main.ts"></script></body></html>

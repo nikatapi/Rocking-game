@@ -1,0 +1,61 @@
+import type { StageData } from './types'
+
+export const kalamoutsos: StageData = {
+  id: 'kalamoutsos', editor: 'Αντώνης Καλαμούτσος', title: 'ΠΑΝΩ ΣΤΟΝ ΑΤΛΑΝΤΙΚΟ',
+  width: 274, height: 26, sea: 24, start: [4, 18],
+  solids: [
+    // 1. Shore
+    [0, 19, 23, 7], [23, 17, 8, 9], [34, 18, 15, 8], [53, 16, 36, 10],
+    // 2. First river, then the plateau
+    [100, 9, 19, 17], [119, 13, 12, 13], [131, 16, 8, 10],
+    // 3. Cave: ceiling, floor
+    [126, 0, 38, 6], [142, 17, 22, 9],
+    // 4. Landing after the second river, then the arena
+    [186, 17, 15, 9], [222, 16, 20, 10], [242, 18, 32, 8],
+  ],
+  slabs: [[38, 15, 4], [56, 13, 3], [60, 10, 3], [150, 14, 4], [155, 13, 5], [230, 13, 4]],
+  breaks: [[79, 7, 2, 9], [155, 11, 1, 2], [159, 11, 1, 2], [155, 10, 5, 1], [161, 6, 2, 11]],
+  rivers: [
+    { x: 89, w: 11, water: 21, head: [93, 16], to: [93, 8],
+      lines: ['Σε άκουσα από το βουνό. Ανέβα στο κεφάλι μου.', 'Τώρα παίξε μια χαμηλή νότα και θα σηκωθώ.'] },
+    { x: 164, w: 22, water: 21, head: [165, 17], to: [181, 17],
+      lines: ['Πάω προς τη θάλασσα. Εσύ;', 'Παίξε. Τα ποτάμια δεν κρατάνε τέμπο.'] },
+  ],
+  dice: [[204, 16], [210, 16], [216, 16]],
+  enemies: [
+    { type: 'walker', x: 43, y: 18 }, { type: 'gull', x: 66, y: 11 },
+    { type: 'walker', x: 84, y: 16 },
+    { type: 'walker', x: 106, y: 9 }, { type: 'gull', x: 112, y: 4 }, { type: 'walker', x: 125, y: 13 },
+    { type: 'quant', x: 134, y: 7 }, { type: 'quant', x: 145, y: 7 }, { type: 'quant', x: 148, y: 7 },
+    { type: 'gull', x: 178, y: 10 },
+    { type: 'walker', x: 196, y: 17 }, { type: 'gull', x: 220, y: 9 },
+    { type: 'walker', x: 231, y: 16 }, { type: 'walker', x: 236, y: 16 },
+  ],
+  records: [
+    { x: 61.5, y: 8.7, cover: 'face', real: 'King Crimson · In The Court Of The Crimson King' },
+    { x: 94.5, y: 4.6, cover: 'ship', real: 'Bathory · Twilight Of The Gods' },
+    { x: 157.5, y: 12, cover: 'lane', real: 'Pain Of Salvation · Remedy Lane' },
+    { x: 174, y: 13.8, cover: 'duke', real: 'Oxbow · Thin Black Duke' },
+    { x: 211.5, y: 9, cover: 'folk', real: 'Lankum · False Lankum' },
+  ],
+  hearts: [[87, 15], [136, 15], [193, 16], [239, 15]],
+  checkpoints: [[70, 16], [103, 9], [152, 17], [188, 17], [227, 16]],
+  signs: [
+    { x: 8, y: 19, text: 'Η Τάξη έκλεψε το Top 30. Ό,τι δεν χωράει στο πλέγμα της, το κόβει.' },
+    { x: 27, y: 17, text: 'Πέτα βινύλια στους μετρονόμους. Ή πήδα πάνω τους.' },
+    { x: 77, y: 16, text: 'Μπλοκ σε τέλειο πλέγμα. Μόνο το μπάσο τα ραγίζει.' },
+    { x: 129, y: 13, text: 'Προσοχή: εδώ κάτω γίνεται κβαντισμός.' },
+    { x: 199, y: 17, text: 'Τα ζάρια αποφασίζουν μόνα τους. Παίξε μπάσο για να τα πείσεις.' },
+  ],
+  carvings: [
+    { x: 133, y: 10, text: 'ΔΕΝ ΧΩΡΑΩ' }, { x: 143, y: 12, text: 'ΠΟΥΘΕΝΑ' },
+    { x: 151, y: 8, text: 'ΜΟΝΟ ΣΤΑ ΚΕΙΜΕΝΑ' },
+  ],
+  cave: [126, 164],
+  bass: [74, 14.6],
+  boss: { x0: 243, x1: 273, floor: 18, name: 'Ο ΜΕΓΑΣ ΜΕΤΡΟΝΟΜΟΣ' },
+  ending: [
+    'Ωραία. Τώρα το μέτρο ανήκει πάλι σε κανέναν.',
+    'Κράτα το μπάσο όσο το χρειάζεσαι. Εγώ έχω να πω δυο λόγια με το ποτάμι.',
+  ],
+}

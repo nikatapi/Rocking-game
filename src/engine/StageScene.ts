@@ -1,0 +1,410 @@
+import Phaser from 'phaser'
+import type { StageData } from '../stages/types'
+import { T, makeTerrain } from './art'
+import * as audio from './audio'
+import { held, pressed, clearPresses } from './input'
+import { label } from './ui'
+
+type Spr = Phaser.Types.Physics.Arcade.SpriteWithDynamicBody
+interface Foe { s: Spr; type: string; hp: number; x0: number; y0: number; dir: number; st: string; t: number; hurt: number }
+interface River { d: StageData['rivers'][0]; head: Spr; col: Phaser.GameObjects.TileSprite; st: 'rest' | 'go' | 'hold' | 'back'; t: number; line: number }
+interface Die { s: Spr; x: number; y: number; st: 'rest' | 'crumble' | 'gone'; t: number; on: boolean }
+
+const RUN = 132, JUMP = -335, MAXHP = 5, RING = 84
+
+export class StageScene extends Phaser.Scene {
+  d!: StageData; p!: Spr; solids!: Phaser.Physics.Arcade.StaticGroup; slabs!: Phaser.Physics.Arcade.StaticGroup; breaks!: Phaser.Physics.Arcade.StaticGroup
+  shots!: Phaser.Physics.Arcade.Group; foes: Foe[] = []; rivers: River[] = []; dice: Die[] = []; hazards: { s: Spr; kind: string; t: number }[] = []
+  hp = MAXHP; got = new Set<number>(); hasBass = false; deaths = 0; time0 = 0; clock = 0
+  coyote = 0; buffer = 0; rising = false; shotCd = 0; bassCd = 0; inv = 0; pose = 0; poseT = 0; face = 1; safe = { x: 0, y: 0 }; ckpt = { x: 0, y: 0 }; stun = 0
+  flags: { s: Phaser.GameObjects.Sprite; on: boolean }[] = []; pickups: { s: Phaser.GameObjects.Sprite; kind: string; i: number; y: number }[] = []
+  talkers: { x: number; y: number; w: number; text: () => string }[] = []
+  bubble!: Phaser.GameObjects.Container; bubbleText!: Phaser.GameObjects.Text; bubbleBox!: Phaser.GameObjects.Graphics; bubbleNow = ''
+  hud: Phaser.GameObjects.Sprite[] = []; hudRec: Phaser.GameObjects.Sprite[] = []; hudBass!: Phaser.GameObjects.Graphics; hudIcon!: Phaser.GameObjects.Image
+  layers: { o: Phaser.GameObjects.TileSprite; k: number; drift: number }[] = []; sea!: Phaser.GameObjects.TileSprite
+  beat = new audio.Beat((s, b) => this.onStep(s, b)); mood: audio.Mood = 'shore'
+  boss: null | { s: Spr; arm: Phaser.GameObjects.Image; hp: number; max: number; phase: number; stun: number; guard: number; air: boolean; hurt: number; side: number } = null
+  bossState: 'none' | 'fight' | 'won' = 'none'; gate?: Phaser.GameObjects.Rectangle; bar!: Phaser.GameObjects.Graphics; barName!: Phaser.GameObjects.Text
+  fader!: Phaser.GameObjects.Rectangle; paused = false; pauseBox!: Phaser.GameObjects.Container; busy = false; done = false; npc?: Phaser.GameObjects.Sprite; msg?: Phaser.GameObjects.Text
+  bits!: Phaser.GameObjects.Particles.ParticleEmitter; grid!: Phaser.GameObjects.Graphics
+  constructor() { super('stage') }
+
+  create(d: StageData) {
+    Object.assign(this, { d, foes: [], rivers: [], dice: [], hazards: [], flags: [], pickups: [], talkers: [], hud: [], hudRec: [], layers: [], hp: MAXHP, got: new Set(), hasBass: false, deaths: 0, clock: 0, boss: null, bossState: 'none', gate: undefined, paused: false, busy: false, done: false, npc: undefined, msg: undefined, inv: 0, bassCd: 0, shotCd: 0, stun: 0, face: 1, bubbleNow: '', mood: 'shore' })
+    clearPresses(); audio.setMood('shore'); this.beat.reset()
+    const W = d.width * T, H = d.height * T
+    this.physics.world.setBounds(0, -200, W, H + 400); this.cameras.main.setBounds(0, 0, W, H).setRoundPixels(true)
+
+    // Backdrop
+    this.add.image(0, 0, 'sky').setOrigin(0).setScrollFactor(0).setDepth(-50)
+    const layer = (key: string, y: number, h: number, k: number, drift: number, z: number) => { const o = this.add.tileSprite(0, y, 480, h, key).setOrigin(0).setScrollFactor(0).setDepth(z); this.layers.push({ o, k, drift }); return o }
+    layer('clouds', 4, 128, .06, .006, -49); layer('far', 32, 256, .15, 0, -48); layer('mid', 62, 256, .32, 0, -46)
+    this.sea = this.add.tileSprite(0, 0, 480, 64, 'sea').setOrigin(0).setDepth(6); this.sea.y = (d.sea - .4) * T
+    makeTerrain(this, d).forEach((k, i) => this.add.image(i * 512, 0, k).setOrigin(0).setDepth(0))
+    for (const c of d.carvings) label(this, c.x * T, c.y * T, c.text, 8, '#5fa99b').setAlpha(.5).setDepth(1)
+
+    // Collision
+    this.solids = this.physics.add.staticGroup(); this.slabs = this.physics.add.staticGroup(); this.breaks = this.physics.add.staticGroup()
+    const zone = (g: Phaser.Physics.Arcade.StaticGroup, x: number, y: number, w: number, h: number) => { const z = this.add.zone(x * T + w * T / 2, y * T + h * T / 2, w * T, h * T); g.add(z); const b = z.body as Phaser.Physics.Arcade.StaticBody; b.setSize(w * T, h * T); b.updateFromGameObject(); return b }
+    // Ceilings extend upward so nobody walks on top of the cave.
+    for (const [x, y, w, h] of d.solids) y === 0 ? zone(this.solids, x, -20, w, h + 20) : zone(this.solids, x, y, w, h)
+    for (const [x, y, w] of d.slabs) { const b = zone(this.slabs, x, y, w, .5); b.checkCollision.down = b.checkCollision.left = b.checkCollision.right = false }
+    for (const [x, y, w, h] of d.breaks) for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) { const s = this.breaks.create((x + i) * T + 8, (y + j) * T + 8, 'block') as Phaser.GameObjects.Sprite; s.setDepth(1) }
+
+    // Player
+    this.p = this.physics.add.sprite(d.start[0] * T, d.start[1] * T, 'hero', 0).setDepth(5); this.p.body.setSize(11, 25).setOffset(7, 3); this.p.body.setMaxVelocityY(420)
+    this.p.setCollideWorldBounds(true); this.safe = { x: this.p.x, y: this.p.y }; this.ckpt = { ...this.safe }
+    this.physics.add.collider(this.p, this.solids, () => { if (this.p.body.blocked.down && this.stun <= 0) this.markSafe() })
+    this.physics.add.collider(this.p, this.slabs); this.physics.add.collider(this.p, this.breaks)
+    this.shots = this.physics.add.group({ allowGravity: false })
+    const pop = (a: unknown) => this.killShot(a as Spr)
+    this.physics.add.collider(this.shots, this.solids, pop); this.physics.add.collider(this.shots, this.breaks, a => { audio.sfx.clink(); this.killShot((a as Spr).texture.key === 'vinyl' ? a as Spr : null) })
+
+    // Set pieces
+    for (const r of d.rivers) {
+      const col = this.add.tileSprite(0, 0, 40, 200, 'water').setOrigin(.5, 0).setDepth(2).setAlpha(.92)
+      this.add.tileSprite((r.x + r.w / 2) * T, r.water * T, r.w * T, (d.height - r.water) * T, 'water').setOrigin(.5, 0).setDepth(3).setAlpha(.85).setData('flow', 1).setName('river')
+      const head = this.physics.add.sprite((r.head[0] + 1.5) * T, r.head[1] * T + 8, 'river', 0).setDepth(4); head.body.setSize(48, 14).setOffset(1, 3); this.platform(head)
+      const rv: River = { d: r, head, col, st: 'rest', t: 0, line: 0 }; this.rivers.push(rv); this.physics.add.collider(this.p, head)
+      this.talkers.push({ x: r.x * T - 20, y: 0, w: 90, text: () => r.lines[0] })
+    }
+    for (const [x, y] of d.dice) {
+      const s = this.physics.add.sprite((x + 1.5) * T, y * T + 8, 'dice', Phaser.Math.Between(0, 5)).setDepth(3); this.platform(s)
+      const die: Die = { s, x: s.x, y: s.y, st: 'rest', t: 0, on: false }; this.dice.push(die); this.physics.add.collider(this.p, s, () => { if (this.p.body.touching.down) this.landDie(die) })
+    }
+    for (const e of d.enemies) this.spawn(e.type, e.x * T + 8, e.y * T)
+    for (const [x, y] of d.checkpoints) this.flags.push({ s: this.add.sprite(x * T, y * T + 1, 'flag', 0).setOrigin(.2, 1).setDepth(1), on: false })
+    for (const s of d.signs) { this.add.image(s.x * T, s.y * T + 1, 'sign').setOrigin(.5, 1).setDepth(1); this.talkers.push({ x: s.x * T, y: s.y * T, w: 44, text: () => s.text }) }
+    d.records.forEach((r, i) => this.pickups.push({ s: this.add.sprite(r.x * T, r.y * T, 'cover-' + r.cover).setDepth(4), kind: 'record', i, y: r.y * T }))
+    d.hearts.forEach(([x, y], i) => this.pickups.push({ s: this.add.sprite(x * T, y * T, 'heart', 0).setDepth(4), kind: 'heart', i, y: y * T }))
+    this.pickups.push({ s: this.add.sprite(d.bass[0] * T, d.bass[1] * T, 'bass').setDepth(4), kind: 'bass', i: 0, y: d.bass[1] * T })
+
+    // Weather and debris
+    this.add.particles(0, 0, 'rain', { x: { min: -40, max: 520 }, y: -10, lifespan: 1400, speedY: { min: 230, max: 300 }, speedX: -46, alpha: { start: .4, end: .15 }, frequency: 45, quantity: 1 }).setScrollFactor(0).setDepth(-20)
+    this.bits = this.add.particles(0, 0, 'dot', { lifespan: 620, speed: { min: 40, max: 170 }, angle: { min: 200, max: 340 }, gravityY: 420, scale: { start: 1, end: .3 }, emitting: false }).setDepth(9)
+    this.grid = this.add.graphics().setScrollFactor(0).setDepth(-30)
+
+    this.buildHud()
+    this.cameras.main.startFollow(this.p, true, .14, .1, -30, 26); this.cameras.main.setDeadzone(24, 40)
+    this.cameras.main.fadeIn(500, 11, 18, 24)
+    const t = label(this, 240, 92, d.title, 16, '#ffe2a0').setOrigin(.5).setScrollFactor(0).setDepth(40).setShadow(2, 2, '#0d1620', 0)
+    const t2 = label(this, 240, 114, d.editor, 8).setOrigin(.5).setScrollFactor(0).setDepth(40).setShadow(1, 1, '#0d1620', 0)
+    this.tweens.add({ targets: [t, t2], alpha: 0, delay: 1900, duration: 600, onComplete: () => { t.destroy(); t2.destroy() } })
+  }
+
+  platform(s: Spr) { s.body.setAllowGravity(false).setImmovable(true); s.body.checkCollision.down = s.body.checkCollision.left = s.body.checkCollision.right = false }
+  markSafe() {
+    const x = this.p.x, foot = this.p.body.bottom
+    for (const [sx, sy, sw] of this.d.solids) if (sy && Math.abs(sy * T - foot) < 3 && x > sx * T - 8 && x < (sx + sw) * T + 8) { this.safe = { x: Phaser.Math.Clamp(x, sx * T + 18, (sx + sw) * T - 18), y: sy * T - 16 }; return }
+  }
+  spawn(type: string, x: number, y: number) {
+    const s = this.physics.add.sprite(x, y, type, 0).setDepth(4) as Spr
+    if (type === 'walker') { s.setY(y - 14); s.body.setSize(16, 24).setOffset(5, 3); this.physics.add.collider(s, this.solids); this.physics.add.collider(s, this.breaks) }
+    else { s.body.setAllowGravity(false); if (type === 'gull') s.body.setSize(20, 12).setOffset(5, 5); else { s.setY(y + 16); s.body.setSize(28, 28) } }
+    this.foes.push({ s, type, hp: type === 'walker' ? 2 : type === 'gull' ? 1 : 3, x0: x, y0: s.y, dir: -1, st: 'idle', t: Math.random() * 3, hurt: 0 })
+  }
+
+  buildHud() {
+    const fix = <G extends Phaser.GameObjects.Components.ScrollFactor & Phaser.GameObjects.Components.Depth>(o: G) => { o.setScrollFactor(0); o.setDepth(30); return o }
+    for (let i = 0; i < MAXHP; i++) this.hud.push(fix(this.add.sprite(14 + i * 13, 13, 'heart', 0)))
+    this.d.records.forEach((_, i) => this.hudRec.push(fix(this.add.sprite(384 + i * 20, 14, 'cover-none'))))
+    this.hudBass = fix(this.add.graphics()); this.hudIcon = fix(this.add.image(28, 31, 'bass')).setVisible(false)
+    this.bar = fix(this.add.graphics()); this.barName = fix(label(this, 240, 240, this.d.boss.name)).setOrigin(.5).setVisible(false).setShadow(1, 1, '#0d1620', 0)
+    this.bubbleBox = this.add.graphics(); this.bubbleText = label(this, 0, 0, '', 8, '#10202a', 190); this.bubble = this.add.container(0, 0, [this.bubbleBox, this.bubbleText]).setDepth(20).setVisible(false)
+    const bg = this.add.rectangle(0, 0, 480, 270, 0x0b1218, .75).setOrigin(0)
+    this.pauseBox = fix(this.add.container(0, 0, [bg, label(this, 240, 110, 'ΠΑΥΣΗ', 16, '#ffe2a0').setOrigin(.5), label(this, 240, 145, 'P: συνέχεια     M: ήχος').setOrigin(.5)])).setDepth(60).setVisible(false)
+    for (const c of this.pauseBox.list as Phaser.GameObjects.Text[]) c.setScrollFactor(0)
+  }
+
+  // ---- main loop ----
+  update(_t: number, ms: number) {
+    if (pressed('mute')) audio.toggleMute()
+    if (pressed('pause') && !this.done) { this.paused = !this.paused; this.pauseBox.setVisible(this.paused); this.paused ? this.physics.world.pause() : this.physics.world.resume(); this.paused ? this.tweens.pauseAll() : this.tweens.resumeAll(); this.time.paused = this.paused }
+    if (this.paused) return
+    // Must run before player(), which consumes the jump press.
+    if (this.done && pressed('jump')) { this.scene.start('title'); return }
+    const dt = Math.min(ms, 50) / 1000; if (!this.done) this.clock += dt
+    this.beat.update(dt); this.player(dt); this.updateRivers(dt); this.updateDice(dt); this.updateFoes(dt); this.updateHazards(dt); this.updateShots(); this.updateBoss(dt); this.touchThings(); this.scenery()
+  }
+
+  player(dt: number) {
+    const p = this.p, b = p.body, ground = b.blocked.down || b.touching.down
+    this.coyote = ground ? .1 : this.coyote - dt; this.buffer = pressed('jump') ? .12 : this.buffer - dt
+    this.shotCd -= dt; this.bassCd -= dt; this.inv -= dt; this.stun -= dt; this.poseT -= dt
+    const wantThrow = pressed('throw') || !!held.throw, wantBass = pressed('bass')
+    if (this.busy) { b.setVelocityX(0); p.setFrame(ground ? 0 : 7); return }
+    const dir = this.stun > 0 ? 0 : (held.right ? 1 : 0) - (held.left ? 1 : 0)
+    if (this.stun <= 0) b.setVelocityX(Phaser.Math.Linear(b.velocity.x, dir * RUN, ground ? .32 : .2))
+    if (!dir && Math.abs(b.velocity.x) < 6) b.setVelocityX(0)
+    if (dir) this.face = dir
+    if (this.buffer > 0 && this.coyote > 0) { b.setVelocityY(JUMP); this.buffer = this.coyote = 0; this.rising = true; audio.sfx.jump() }
+    if (b.velocity.y >= 0) this.rising = false
+    // Only a real jump is cut short on release; bounces keep their full height.
+    if (this.rising && !held.jump && b.velocity.y < -120) b.setVelocityY(b.velocity.y * .82)
+    if (wantThrow && this.shotCd <= 0) this.throwDisc()
+    if (wantBass && this.hasBass && this.bassCd <= 0) this.playBass()
+    p.setFlipX(this.face < 0); b.setOffset(this.face < 0 ? 8 : 7, 3)
+    p.setFrame(this.poseT > 0 ? this.pose : !ground ? (b.velocity.y < 0 ? 6 : 7) : Math.abs(b.velocity.x) > 24 && dir ? 2 + Math.floor(this.clock * 10) % 4 : Math.floor(this.clock * 1.8) % 2)
+    p.setAlpha(this.inv > 0 && Math.floor(this.clock * 18) % 2 ? .35 : 1)
+    if (p.y > this.d.sea * T + 6 || this.rivers.some(r => p.x > r.d.x * T && p.x < (r.d.x + r.d.w) * T && b.bottom > r.d.water * T + 10)) this.fall()
+  }
+  throwDisc() {
+    this.shotCd = .27; this.pose = 8; this.poseT = .14; audio.sfx.throw()
+    const s = this.shots.create(this.p.x + this.face * 12, this.p.y - 2, 'vinyl') as Spr; s.setDepth(6).setVelocityX(this.face * 290); s.body.setSize(9, 9); s.setData('x', s.x)
+  }
+  killShot(s: Spr | null) { if (s?.active) { this.burst(s.x, s.y, 0x5a5470, 4); s.destroy() } }
+  updateShots() { for (const s of this.shots.getChildren().slice() as Spr[]) { s.setFrame(Math.floor(this.clock * 20) % 2); if (Math.abs(s.x - s.getData('x')) > 270) s.destroy() } }
+  burst(x: number, y: number, tint: number, n = 10) { this.bits.setParticleTint(tint); this.bits.emitParticleAt(x, y, n) }
+  hurtPlayer(from: number, dmg = 1) {
+    if (this.inv > 0 || this.busy || this.done) return
+    this.hp -= dmg; audio.sfx.hurt(); this.cameras.main.shake(120, .006); this.inv = 1.3
+    if (this.hp <= 0) return this.die()
+    this.stun = .22; this.p.setVelocity(this.p.x < from ? -150 : 150, -170)
+  }
+  fall() {
+    if (this.busy) return
+    audio.sfx.splash(); this.burst(this.p.x, Math.min(this.p.y, this.d.sea * T), 0xc9f3ea, 22); this.hp--
+    if (this.hp <= 0) return this.die()
+    this.busy = true; this.p.setVisible(false); this.p.body.enable = false
+    this.time.delayedCall(380, () => { this.placePlayer(this.safe); this.inv = 1.5; this.busy = false })
+  }
+  placePlayer(at: { x: number; y: number }) { this.p.body.enable = true; this.p.body.reset(at.x, at.y); this.p.setVisible(true); this.stun = 0; clearPresses() }
+  die() {
+    this.busy = true; this.deaths++; this.p.setVisible(false); this.p.body.enable = false; this.burst(this.p.x, this.p.y, 0xe2a12f, 24)
+    this.cameras.main.fadeOut(450, 11, 18, 24)
+    this.time.delayedCall(700, () => { this.hp = MAXHP; if (this.bossState === 'fight') this.resetBoss(); this.placePlayer(this.ckpt); this.inv = 1.5; this.busy = false; this.cameras.main.fadeIn(350, 11, 18, 24) })
+  }
+
+  playBass() {
+    this.bassCd = 1.1; this.pose = 9; this.poseT = .45; audio.sfx.bass(); const { x, y } = this.p; this.cameras.main.shake(160, .004)
+    for (const [i, c] of [0xffd98a, 0x7fd6c4, 0xe2653a].entries()) { const r = this.add.circle(x, y, 8).setStrokeStyle(3 - i, c).setDepth(8); this.tweens.add({ targets: r, radius: RING - i * 10, alpha: 0, delay: i * 70, duration: 420, ease: 'Cubic.out', onComplete: () => r.destroy() }) }
+    const near = (o: { x: number; y: number }, r: number) => Phaser.Math.Distance.Between(x, y, o.x, o.y) < r
+    const broken = (this.breaks.getChildren().slice() as Phaser.GameObjects.Sprite[]).filter(k => near(k, RING + 14))
+    // One struck block brings down the whole connected wall.
+    for (let i = 0; i < broken.length; i++) for (const k of this.breaks.getChildren() as Phaser.GameObjects.Sprite[]) if (!broken.includes(k) && Math.abs(k.x - broken[i].x) + Math.abs(k.y - broken[i].y) <= T) broken.push(k)
+    if (broken.length) audio.sfx.crack()
+    for (const k of broken) { this.burst(k.x, k.y, 0x9db4c2, 5); k.destroy() }
+    for (const e of this.foes.slice()) if (near(e.s, RING + 6)) this.chaos(e)
+    for (const r of this.rivers) if (r.st === 'rest' && near(r.head, 120)) { r.st = 'go'; r.t = .25; r.head.setFrame(1); this.burst(r.head.x, r.head.y, 0xc9f3ea, 16) }
+    for (const k of this.dice) if (k.st !== 'gone' && k.on) this.bounceDie(k)
+    for (const h of this.hazards.slice()) if (near(h.s, RING)) this.dropHazard(h)
+    const bo = this.boss
+    if (bo && near({ x: bo.s.x, y: Math.max(bo.s.y, Math.min(bo.s.y + 40, y)) }, RING + 44)) {
+      if (bo.stun <= 0 && bo.guard <= 0) { bo.stun = 3.1; bo.s.setFrame(1); audio.sfx.crack(); this.pop(bo.s.x, bo.s.y - 66, 'ΕΚΤΟΣ ΡΥΘΜΟΥ!', '#ffd98a') }
+      else if (bo.stun <= 0) this.pop(bo.s.x, bo.s.y - 66, 'ΚΡΑΤΑΕΙ ΡΥΘΜΟ', '#c9dcd8')
+    }
+  }
+  /** Chance decides what a low note does to an agent of Order. */
+  chaos(e: Foe) {
+    const { x, y } = e.s, n = Phaser.Math.Between(0, 2)
+    if (n === 0) { this.pop(x, y - 18, 'ΠΟΥΦ', '#ffd98a'); this.burst(x, y, 0xffd98a, 16); this.remove(e); if (this.hp < MAXHP) this.dropHeart(x, y) }
+    else if (n === 1) { this.pop(x, y - 18, 'ΑΝΤΙΟ', '#7fd6c4'); this.remove(e, true); const g = this.add.sprite(x, y, e.type, 0).setDepth(8); this.tweens.add({ targets: g, y: y - 320, x: x + Phaser.Math.Between(-80, 80), angle: 900, duration: 1100, ease: 'Quad.in', onComplete: () => g.destroy() }) }
+    else { this.pop(x, y - 18, 'ΕΓΙΝΕ ΔΙΣΚΟΙ', '#e2653a'); this.remove(e, true); for (let i = 0; i < 7; i++) { const g = this.add.sprite(x, y, 'vinyl', 0).setDepth(8), a = i / 7 * 6.28; this.tweens.add({ targets: g, x: x + Math.cos(a) * 60, y: y + Math.sin(a) * 60, alpha: 0, angle: 400, duration: 600, onComplete: () => g.destroy() }) } }
+  }
+  dropHeart(x: number, y: number) { this.pickups.push({ s: this.add.sprite(x, y, 'heart', 0).setDepth(4), kind: 'heart', i: -1, y }) }
+  pop(x: number, y: number, text: string, color: string) { const t = label(this, x, y, text, 8, color).setOrigin(.5).setDepth(21).setShadow(1, 1, '#0d1620', 0); this.tweens.add({ targets: t, y: y - 18, alpha: 0, delay: 350, duration: 600, onComplete: () => t.destroy() }) }
+
+  // ---- rivers and dice ----
+  updateRivers(dt: number) {
+    for (const r of this.rivers) {
+      const hx = (r.d.head[0] + 1.5) * T, hy = r.d.head[1] * T + 8, tx = (r.d.to[0] + 1.5) * T, ty = r.d.to[1] * T + 8, b = r.head.body
+      const toward = (x: number, y: number, v: number) => { const dx = x - r.head.x, dy = y - r.head.y, len = Math.hypot(dx, dy); if (len < v / 45) { b.setVelocity(0, 0); return true } b.setVelocity(dx / len * v, dy / len * v); return false }
+      r.t -= dt
+      if (r.st === 'go' && r.t <= 0 && toward(tx, ty, 78)) { r.st = 'hold'; r.t = 2.8 }
+      else if (r.st === 'hold' && r.t <= 0) r.st = 'back'
+      else if (r.st === 'back' && toward(hx, hy, 60)) { r.st = 'rest'; r.head.setFrame(0) }
+      const y = r.head.y + 8; r.col.setPosition(r.head.x, y); r.col.setSize(40, Math.max(8, this.d.height * T - y)); r.col.tilePositionY -= dt * (r.st === 'go' ? 190 : 70); r.col.tilePositionX = 6
+    }
+    for (const o of this.children.list) if (o.name === 'river') (o as Phaser.GameObjects.TileSprite).tilePositionY -= dt * 60
+  }
+  landDie(k: Die) {
+    if (k.on || k.st !== 'rest') return
+    k.on = true; const n = Phaser.Math.Between(1, 6); k.s.setFrame(n - 1); audio.sfx.dice()
+    if (n >= 5) this.bounceDie(k); else if (n <= 2) { k.st = 'crumble'; k.t = .75 }
+  }
+  bounceDie(k: Die) { k.s.setFrame(5); this.rising = false; this.p.setVelocityY(-470); this.p.y -= 2; this.coyote = 0; this.burst(k.x, k.y, 0xffd98a, 12); audio.sfx.jump() }
+  updateDice(dt: number) {
+    for (const k of this.dice) {
+      k.t -= dt
+      if (k.on && (this.p.body.bottom < k.y - 12 || Math.abs(this.p.x - k.x) > 32)) k.on = false
+      if (k.st === 'crumble') { k.s.x = k.x + Math.sin(this.clock * 70); if (k.t <= 0) { k.st = 'gone'; k.t = 1.6; k.s.setVisible(false); k.s.body.enable = false; this.burst(k.x, k.y, 0xe9dfc7, 16) } }
+      else if (k.st === 'gone' && k.t <= 0) { k.st = 'rest'; k.s.body.enable = true; k.s.body.reset(k.x, k.y); k.s.setVisible(true) }
+    }
+  }
+
+  // ---- enemies ----
+  onStep(step: number, bar: number) {
+    if (!this.p || this.paused) return
+    if (step === 0 || step === 3 || step === 5) for (const e of this.foes) if (e.type === 'walker' && e.s.body.blocked.down) {
+      const ahead = e.s.x + e.dir * 18, foot = e.s.body.bottom + 6
+      const floor = this.d.solids.some(([x, y, w, h]) => ahead > x * T && ahead < (x + w) * T && foot > y * T && foot < (y + h) * T)
+      if (!floor || e.s.body.blocked.left || e.s.body.blocked.right || Math.abs(ahead - e.x0) > 76) e.dir *= -1
+      e.s.setVelocity(e.dir * 72, -70); e.t = .17; e.st = e.st === 'a' ? 'b' : 'a'; e.s.setFrame(e.st === 'a' ? 0 : 1)
+    }
+    if (this.boss && this.bossState === 'fight') this.bossStep(step, bar)
+  }
+  updateFoes(dt: number) {
+    const p = this.p
+    for (const e of this.foes.slice()) {
+      const s = e.s; e.t -= dt; e.hurt -= dt; e.hurt > 0 ? s.setTintFill(0xffffff) : s.clearTint()
+      const near = Math.abs(s.x - p.x)
+      if (e.type === 'walker') { if (e.t <= 0 && s.body.blocked.down) s.setVelocityX(0); s.setFlipX(e.dir < 0) }
+      else if (e.type === 'gull') {
+        s.setFrame(Math.floor(this.clock * 7) % 2); s.setFlipX(e.dir < 0)
+        if (e.st === 'dive') { s.setVelocity(e.dir * 125, Math.cos((1.5 - e.t) / 1.5 * Math.PI) * 135); if (e.t <= 0) { e.st = 'back'; e.t = 1.6 } }
+        else if (e.st === 'back') { e.dir = e.x0 > s.x ? 1 : -1; s.setVelocity((e.x0 - s.x) * 1.4, (e.y0 - s.y) * 1.4); if (e.t <= 0) e.st = 'idle' }
+        else { s.setVelocity(Math.cos(this.clock * 1.4 + e.x0) * 26, Math.sin(this.clock * 3 + e.x0) * 18); e.dir = p.x > s.x ? 1 : -1; if (near < 115 && p.y > s.y && !this.busy && e.t <= 0) { e.st = 'dive'; e.t = 1.5 } }
+      } else {
+        if (e.st === 'idle' && near < 24 && p.y > s.y) { e.st = 'shake'; e.t = .34; s.setFrame(1); audio.sfx.clink() }
+        else if (e.st === 'shake') { s.x = e.x0 + Math.sin(this.clock * 80) * 1.5; if (e.t <= 0) { e.st = 'fall'; s.x = e.x0 } }
+        else if (e.st === 'fall') {
+          s.setVelocityY(330)
+          const f = this.d.solids.filter(([x, y, w]) => y && s.x > x * T && s.x < (x + w) * T).map(v => v[1] * T)[0] ?? 999
+          if (s.y > f - 16) { s.body.reset(e.x0, f - 16); e.st = 'land'; e.t = .8; audio.sfx.boom(); this.cameras.main.shake(100, .005); this.burst(s.x, f, 0x5d7488, 10) }
+        } else if (e.st === 'land') { if (e.t <= 0) { e.st = 'rise'; s.setFrame(0) } }
+        else if (e.st === 'rise') { s.setVelocityY(-55); if (s.y <= e.y0) { s.body.reset(e.x0, e.y0); e.st = 'idle' } }
+      }
+      if (this.physics.overlap(s, this.shots, (_a, b) => this.killShot(b as Spr))) this.hitFoe(e)
+      if (e.s.active && !this.busy && this.physics.overlap(p, s)) {
+        if (e.type !== 'quant' && p.body.velocity.y > 40 && p.body.bottom < s.body.top + 13) { this.rising = false; this.p.setVelocityY(held.jump ? -320 : -220); this.hitFoe(e) }
+        else if (e.type !== 'quant' || e.st === 'fall') this.hurtPlayer(s.x)
+      }
+    }
+  }
+  hitFoe(e: Foe) {
+    if (e.type === 'quant') { audio.sfx.clink(); return }
+    audio.sfx.hit(); e.hurt = .09; this.burst(e.s.x, e.s.y, 0xffe2a0, 6); if (--e.hp <= 0) { this.burst(e.s.x, e.s.y, e.type === 'gull' ? 0xeef2f0 : 0xb97443, 16); this.remove(e) }
+  }
+  remove(e: Foe, _silent = false) { e.s.destroy(); this.foes = this.foes.filter(o => o !== e) }
+
+  // ---- pickups, signs, triggers ----
+  touchThings() {
+    const p = this.p
+    for (const k of this.pickups.slice()) {
+      k.s.y = k.y + Math.sin(this.clock * 3 + k.i) * 2
+      if (this.busy || Math.abs(k.s.x - p.x) > 18 || Math.abs(k.s.y - p.y) > 22) continue
+      if (k.kind === 'heart' && this.hp >= MAXHP) continue
+      this.pickups = this.pickups.filter(o => o !== k)
+      if (k.kind === 'record') { this.got.add(k.i); this.hudRec[k.i].setTexture('cover-' + this.d.records[k.i].cover); audio.sfx.record(); this.burst(k.s.x, k.s.y, 0xffe2a0, 14); this.pop(k.s.x, k.s.y - 14, `${this.got.size}/${this.d.records.length}`, '#ffe2a0') }
+      else if (k.kind === 'heart') { this.hp++; audio.sfx.heart() }
+      else { this.hasBass = true; this.hudIcon.setVisible(true); audio.sfx.bass(); this.pop(k.s.x, k.s.y - 20, 'ΤΟ ΜΠΑΣΟ!', '#7fd6c4') }
+      k.s.destroy()
+    }
+    this.flags.forEach((f, i) => { if (!f.on && p.x > f.s.x) { f.on = true; f.s.setFrame(1); const [x, y] = this.d.checkpoints[i]; this.ckpt = { x: x * T + 4, y: y * T - 16 }; if (this.hp < MAXHP) this.hp++; audio.sfx.check() } })
+    let say = '', at = { x: 0, y: 0 }
+    for (const t of this.talkers) if (Math.abs(t.x - p.x) < t.w && !t.y === false && Math.abs(t.y - p.y) < 60) { say = t.text(); at = { x: t.x, y: t.y - 26 } }
+    for (const r of this.rivers) {
+      const riding = Math.abs(p.x - r.head.x) < 30 && Math.abs(p.body.bottom - r.head.body.top) < 8, bank = p.x > r.d.x * T - 60 && p.x < (r.d.x + 1) * T
+      if (r.st === 'rest' && (riding || bank)) { say = r.d.lines[riding ? 1 : 0]; at = { x: r.head.x, y: r.head.y - (riding ? 44 : 14) } }
+    }
+    if (this.done || this.clock < 2.7) say = ''
+    if (say !== this.bubbleNow) {
+      this.bubbleNow = say; this.bubble.setVisible(!!say)
+      if (say) { this.bubbleText.setText(say); const w = Math.ceil(this.bubbleText.width) + 14, h = Math.ceil(this.bubbleText.height) + 10; this.bubbleText.setPosition(-w / 2 + 7, -h + 7); this.bubbleBox.clear().fillStyle(0x0d1620).fillRect(-w / 2 - 1, -h - 1, w + 2, h + 2).fillStyle(0xf3e9d2).fillRect(-w / 2, -h, w, h).fillTriangle(-5, 0, 5, 0, 0, 6) }
+    }
+    if (say) { const cam = this.cameras.main, hw = this.bubbleText.width / 2 + 10; this.bubble.setPosition(Math.round(Phaser.Math.Clamp(at.x, cam.scrollX + hw, cam.scrollX + 480 - hw)), Math.round(Math.max(at.y, cam.scrollY + this.bubbleText.height + 44))) }
+    // Music follows the terrain.
+    const [c0, c1] = this.d.cave, m: audio.Mood = this.done || this.bossState === 'won' ? 'calm' : this.bossState === 'fight' ? (['boss1', 'boss2', 'boss3'] as const)[this.boss?.phase ?? 0] : p.x > c0 * T && p.x < c1 * T ? 'cave' : this.hasBass ? 'river' : 'shore'
+    if (m !== this.mood) { this.mood = m; audio.setMood(m) }
+    if (this.bossState === 'none' && p.x > (this.d.boss.x0 + 5) * T) this.startBoss()
+  }
+
+  // ---- boss ----
+  startBoss() {
+    const { x0, x1, floor } = this.d.boss, cam = this.cameras.main
+    this.bossState = 'fight'; this.ckpt = { x: (x0 + 4) * T, y: floor * T - 16 }
+    cam.stopFollow(); cam.pan((x0 + x1) / 2 * T, floor * T - 80, 500, 'Sine.easeInOut')
+    this.gate = this.add.rectangle((x0 + .4) * T, (floor - 6) * T, 14, 12 * T, 0x5d7488).setStrokeStyle(1, 0x9db4c2).setDepth(3); this.physics.add.existing(this.gate, true); this.physics.add.collider(this.p, this.gate)
+    const s = this.physics.add.sprite((x1 - 5) * T, floor * T - 260, 'boss', 0).setDepth(3) as Spr; s.body.setSize(50, 100).setOffset(15, 7); this.physics.add.collider(s, this.solids)
+    const arm = this.add.image(s.x, s.y, 'arm').setOrigin(.5, .97).setDepth(3.5)
+    this.boss = { s, arm, hp: 30, max: 30, phase: 0, stun: 0, guard: 1, air: true, hurt: 0, side: 1 }
+    this.barName.setVisible(true); this.beat.len = 8
+  }
+  resetBoss() {
+    const { x1, floor } = this.d.boss, b = this.boss!
+    for (const h of this.hazards.slice()) this.dropHazard(h, true)
+    Object.assign(b, { hp: b.max, phase: 0, stun: 0, guard: 1.5, side: 1, air: true }); b.s.setFrame(0); b.s.body.reset((x1 - 5) * T, floor * T - 120)
+  }
+  bossStep(step: number, bar: number) {
+    const b = this.boss!, { x0, x1, floor } = this.d.boss; if (b.stun > 0 || this.busy || b.air) return
+    if (step === 0) {
+      if (bar % 4 === 3) { b.side *= -1; const tx = b.side > 0 ? (x1 - 5) * T : (x0 + 5.5) * T; b.s.setVelocity((tx - b.s.x) / .9, -405); b.air = true; return }
+      this.stomp(b.s.x, floor * T)
+    }
+    if (b.phase >= 1 && step === 4 || b.phase === 2 && step === 2) {
+      const gx = Math.floor(this.p.x / 32) * 32 + 16, y = (floor - 11) * T
+      const q = this.physics.add.sprite(gx, y, 'quant', 1).setDepth(4) as Spr; q.body.setAllowGravity(false).setSize(26, 28); this.hazards.push({ s: q, kind: 'quant', t: .5 }); audio.sfx.clink()
+    }
+  }
+  stomp(x: number, y: number) {
+    audio.sfx.boom(); this.cameras.main.shake(110, .005)
+    for (const d of [-1, 1]) { const w = this.physics.add.sprite(x + d * 34, y - 9, 'wave', 0).setDepth(4).setFlipX(d < 0) as Spr; w.body.setAllowGravity(false).setSize(12, 11).setOffset(4, 8); w.setVelocityX(d * (125 + this.boss!.phase * 18)); this.hazards.push({ s: w, kind: 'wave', t: 3 }) }
+  }
+  dropHazard(h: { s: Spr; kind: string }, quiet = false) { if (!quiet) this.burst(h.s.x, h.s.y, h.kind === 'wave' ? 0xffd98a : 0x9db4c2, 8); h.s.destroy(); this.hazards = this.hazards.filter(o => o !== h) }
+  updateHazards(dt: number) {
+    const { x0, x1, floor } = this.d.boss
+    for (const h of this.hazards.slice()) {
+      h.t -= dt
+      if (h.kind === 'wave') { h.s.setFrame(Math.floor(this.clock * 12) % 2); if (h.t <= 0 || h.s.x < (x0 + 1) * T || h.s.x > (x1 + .5) * T) { this.dropHazard(h); continue } }
+      else { if (h.t <= 0) h.s.setVelocityY(300); else h.s.setAlpha(.5 + .5 * Math.sin(this.clock * 40)); if (h.s.y > floor * T - 16) { audio.sfx.boom(); this.dropHazard(h); continue } if (h.t > 0) continue; h.s.setAlpha(1) }
+      if (this.physics.overlap(this.p, h.s)) this.hurtPlayer(h.s.x)
+    }
+  }
+  updateBoss(dt: number) {
+    const b = this.boss; this.bar.clear(); if (!b || this.bossState !== 'fight') return
+    const s = b.s, floor = this.d.boss.floor * T; b.guard -= dt; b.hurt -= dt
+    if (b.air && s.body.blocked.down && s.body.velocity.y >= 0) { b.air = false; s.setVelocityX(0); this.stomp(s.x, floor) }
+    if (b.stun > 0) { b.stun -= dt; if (b.stun <= 0) { b.guard = 2.2; s.setFrame(0) } }
+    const swing = b.stun > 0 ? 58 + Math.sin(this.clock * 50) * 2 : Math.sin((this.beat.step + this.beat.acc / audio.EIGHTH) * Math.PI / 2) * (26 + b.phase * 7)
+    b.arm.setPosition(s.x, s.y + 24).setAngle(swing)
+    b.hurt > 0 ? s.setTintFill(0xffffff) : s.clearTint()
+    this.physics.overlap(s, this.shots, (_a, o) => {
+      const shot = o as Spr; if (!shot.active) return
+      this.killShot(shot); if (b.stun <= 0) { audio.sfx.clink(); return }
+      b.hp--; b.hurt = .07; audio.sfx.hit()
+      const ph = b.hp <= b.max / 3 ? 2 : b.hp <= b.max * 2 / 3 ? 1 : 0
+      if (ph > b.phase) { b.phase = ph; b.stun = Math.min(b.stun, .5); this.pop(s.x, s.y - 66, ph === 1 ? 'ΧΑΝΕΙ ΤΟ ΜΕΤΡΟ: 7/8' : 'ΚΑΝΕΝΑ ΜΕΤΡΟ', '#e2653a'); this.dropHeart((this.d.boss.x0 + 15) * T, floor - 14) }
+    })
+    if (b.hp <= 0) return this.win()
+    if (b.stun <= 0 && this.physics.overlap(this.p, s)) this.hurtPlayer(s.x)
+    const w = 240; this.bar.fillStyle(0x0d1620).fillRect(119, 249, w + 2, 9).fillStyle(0x3a4d5b).fillRect(120, 250, w, 7).fillStyle(b.stun > 0 ? 0xffd98a : 0xe2653a).fillRect(120, 250, w * b.hp / b.max, 7).fillStyle(0x0d1620).fillRect(200, 250, 1, 7).fillRect(280, 250, 1, 7)
+  }
+  win() {
+    const b = this.boss!, { x0, x1, floor } = this.d.boss
+    this.bossState = 'won'; this.bar.clear(); this.barName.setVisible(false); for (const h of this.hazards.slice()) this.dropHazard(h)
+    for (let i = 0; i < 9; i++) this.time.delayedCall(i * 130, () => { this.burst(b.s.x + Phaser.Math.Between(-30, 30), b.s.y + Phaser.Math.Between(-45, 45), i % 2 ? 0xffd98a : 0x93552f, 18); audio.sfx.crack() })
+    b.s.body.enable = false; this.tweens.add({ targets: [b.s, b.arm], alpha: 0, angle: 24, y: '+=30', delay: 500, duration: 800, onComplete: () => { b.s.destroy(); b.arm.destroy(); this.boss = null } })
+    this.time.delayedCall(1700, () => {
+      this.busy = true; clearPresses(); this.p.setVelocityX(0); const nx = this.p.x > (x0 + x1) / 2 * T ? this.p.x - 70 : this.p.x + 70
+      this.npc = this.add.sprite(nx, floor * T - 20, 'bassist', 0).setDepth(4).setAlpha(0).setFlipX(nx > this.p.x); this.face = nx > this.p.x ? 1 : -1; this.p.setFlipX(this.face < 0)
+      this.tweens.add({ targets: this.npc, alpha: 1, duration: 500 }); audio.sfx.bass(); this.talk(0)
+    })
+  }
+  talk(i: number) {
+    this.msg?.destroy(); if (i >= this.d.ending.length) return this.finish()
+    this.msg = label(this, 240, 40, this.d.ending[i], 8, '#f3e9d2', 380).setOrigin(.5, 0).setScrollFactor(0).setDepth(35).setAlign('center').setShadow(1, 1, '#0d1620', 0)
+    this.time.delayedCall(4200, () => this.talk(i + 1))
+  }
+  finish() {
+    this.done = true; const add = (o: Phaser.GameObjects.Components.ScrollFactor & Phaser.GameObjects.Components.Depth) => { o.setScrollFactor(0); o.setDepth(50) }
+    add(this.add.rectangle(0, 0, 480, 270, 0x0b1218, .88).setOrigin(0))
+    add(label(this, 240, 18, 'Η ΠΙΣΤΑ ΤΕΛΕΙΩΣΕ', 16, '#ffe2a0').setOrigin(.5, 0))
+    const m = Math.floor(this.clock / 60), s = String(Math.floor(this.clock % 60)).padStart(2, '0')
+    add(label(this, 240, 46, `Χρόνος ${m}:${s}     Ήττες ${this.deaths}     Δίσκοι ${this.got.size}/${this.d.records.length}`).setOrigin(.5, 0))
+    add(label(this, 240, 70, '5 δίσκοι που τον καθόρισαν', 8, '#7fd6c4').setOrigin(.5, 0))
+    this.d.records.forEach((r, i) => { const ok = this.got.has(i), y = 98 + i * 23; add(this.add.sprite(52, y, ok ? 'cover-' + r.cover : 'cover-none')); add(label(this, 72, y - 4, ok ? r.real : '. . . . . . .', 8, ok ? '#f3e9d2' : '#5d7488')) })
+    add(label(this, 240, 218, this.got.size === this.d.records.length ? 'Ξεκλείδωσε ο βοηθός: ΜΠΑΣΟ ΤΟΥ ΑΤΛΑΝΤΙΚΟΥ' : 'Βρες και τους πέντε για να τον ξεκλειδώσεις.', 8, '#ffd98a').setOrigin(.5, 0))
+    add(label(this, 240, 244, 'ΑΛΜΑ για επιστροφή', 8, '#c9dcd8').setOrigin(.5, 0)); clearPresses()
+  }
+
+  scenery() {
+    const sx = this.cameras.main.scrollX
+    for (const l of this.layers) { l.o.tilePositionX = Math.round(sx * l.k + this.clock * 1000 * l.drift); }
+    this.sea.x = sx; this.sea.tilePositionX = sx + this.clock * 14; this.sea.y = (this.d.sea - .4) * T + Math.sin(this.clock * 1.3) * 2
+    if (this.npc?.active) this.npc.setFrame(Math.floor(this.clock * 2) % 2)
+    this.hud.forEach((h, i) => h.setFrame(i < this.hp ? 0 : 1))
+    this.hudBass.clear(); if (this.hasBass) { const k = Phaser.Math.Clamp(1 - this.bassCd / 1.1, 0, 1); this.hudBass.fillStyle(0x0d1620).fillRect(54, 28, 32, 5).fillStyle(k >= 1 ? 0x7fd6c4 : 0x5d7488).fillRect(55, 29, 30 * k, 3) }
+    // Order draws its grid across the sky; it frays as the boss loses the metre.
+    this.grid.clear(); if (this.bossState === 'fight' && this.boss) { const a = [.3, .18, .08][this.boss.phase]; this.grid.lineStyle(1, 0xc9dcd8, a); const j = this.boss.phase * 5; for (let x = 0; x <= 480; x += 32) this.grid.lineBetween(x, 0, x + Math.sin(this.clock * 3 + x) * j, 270); for (let y = 0; y <= 270; y += 32) this.grid.lineBetween(0, y, 480, y + Math.sin(this.clock * 2 + y) * j) }
+  }
+}
