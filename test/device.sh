@@ -5,14 +5,25 @@ pkg=io.github.nikatapi.rockinggame
 adb install -r rocking-game.apk
 adb logcat -c
 adb shell am start -W -n $pkg/.MainActivity
-fail() { echo "::error::$1"; adb logcat -d | grep -E "rk:|chromium|AndroidRuntime|lowmemorykiller|am_kill|am_crash|Process $pkg|$pkg.*(died|crash|ANR)" | tail -40 || true; exit 1; }
+fail() { echo "::error::$1"; adb logcat -d | grep -E "rk:|chromium:|AndroidRuntime|ANR in|Input dispatching timed out|lowmemorykiller|am_kill|am_crash|Process $pkg|$pkg.*(died|crash|ANR)" | tail -40 || true; exit 1; }
 # The page logs rk:title and rk:stage; a slow emulator can take a while, or miss a tap.
 seen() { local i; for ((i = 0; i < $2; i++)); do adb logcat -d > log.txt; grep -q "rk:$1" log.txt && return 0; sleep 1; done; return 1; }
 seen title 90 || fail "Title screen never came up"
 sleep 3; adb exec-out screencap -p > device-1-title.png
 read -r a b < <(adb shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+' | tr x ' ')
 W=$(( a > b ? a : b )); H=$(( a > b ? b : a )); d=$(adb shell wm density | tail -1 | grep -oE '[0-9]+'); dp() { echo $(( $1 * d / 160 )); }
-started=; for n in 1 2 3 4; do adb shell input tap $((W / 2)) $((H / 2)); if seen stage 10; then started=1; echo "Stage started on tap $n"; break; fi; done
+# What is on top, which way up, and whether the title is still drawing (its prompt blinks).
+state() {
+  adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | sort -u || true; adb shell dumpsys window displays | grep -oE 'cur=[0-9]+x[0-9]+' | head -1 || true
+  adb exec-out screencap -p > s1.png; sleep 0.4; adb exec-out screencap -p > s2.png; if cmp -s s1.png s2.png; then echo "screen: frozen"; else echo "screen: animating"; fi
+}
+started=
+for n in 1 2 3 4; do
+  adb shell input tap $((W / 2)) $((H / 2)); if seen stage 10; then started=1; echo "Stage started on tap $n"; break; fi
+  echo "Tap $n did nothing:"; now=$(state); echo "$now"
+  # A slow system app can put a "not responding" dialog over the game. Never hide one about the game itself.
+  if ! grep mCurrentFocus <<<"$now" | grep -q "$pkg"; then echo "Another window is on top, closing it"; adb shell settings put global hide_error_dialogs 1; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; sleep 2; fi
+done
 [ -n "$started" ] || fail "Tapping never started the stage"
 sleep 5
 adb exec-out screencap -p > device-2-start.png
