@@ -1,7 +1,8 @@
 import type { StageData } from './types'
 import { kalamoutsos } from './kalamoutsos'
 import { karadimitris } from './karadimitris'
-export const STAGES: StageData[] = [kalamoutsos, karadimitris]
+import { lettas } from './lettas'
+export const STAGES: StageData[] = [kalamoutsos, karadimitris, lettas]
 
 /** Progress lives in the player's own browser. */
 type Save = Record<string, { cleared: boolean; records: number[] }>

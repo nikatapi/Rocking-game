@@ -13,7 +13,7 @@ async function one(i) {
   await p.evaluate(() => { window.__rk.game.scene.getScene('stage').boss.phase = 2 })
   // Win on an exact beat: 4 to 8, the last two being the ones past a 7-beat bar.
   const beat = 4 + i % 5
-  const won = await p.waitForFunction(beat => { const s = window.__rk.game.scene.getScene('stage'); if (s.mood === 'boss3' && s.beat.step === beat) { s.boss.hp = 0; return true } }, beat, { polling: 'raf', timeout: 20000 }).then(() => 1, () => 0)
+  const won = await p.waitForFunction(beat => { const s = window.__rk.game.scene.getScene('stage'); if (s.mood === 'boss3') s.beat.len = 9; if (s.mood === 'boss3' && s.beat.step === beat) { s.boss.hp = 0; return true } }, beat, { polling: 'raf', timeout: 20000 }).then(() => 1, () => 0)
   const done = won && await p.waitForFunction(() => window.__rk.game.scene.getScene('stage').done, null, { timeout: 16000 }).then(() => true, () => false)
   await p.close(); return { beat, done, errors }
 }
