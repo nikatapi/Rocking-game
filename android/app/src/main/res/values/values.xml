@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Η Κλεμμένη Λίστα</string>
+    <color name="night">#0B1218</color>
+    <style name="Game" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/night</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode" xmlns:tools="http://schemas.android.com/tools" tools:targetApi="27">shortEdges</item>
+    </style>
+</resources>

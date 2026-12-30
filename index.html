@@ -16,8 +16,9 @@ canvas{image-rendering:pixelated}
  #pad [data-k=jump]{right:max(12px,env(safe-area-inset-right));bottom:24px}
  #pad [data-k=throw]{right:calc(max(12px,env(safe-area-inset-right)) + 74px);bottom:24px}
  #pad [data-k=bass]{right:calc(max(12px,env(safe-area-inset-right)) + 36px);bottom:96px}
+ #pad [data-k=pause]{width:40px;height:40px;left:50%;margin-left:-20px;top:max(6px,env(safe-area-inset-top))}
  @media (orientation:portrait){#game{bottom:190px}}
 }
 </style></head><body><div id="game"></div>
-<div id="pad"><button data-k="left" aria-label="Αριστερά">◀</button><button data-k="right" aria-label="Δεξιά">▶</button><button data-k="jump">ΑΛΜΑ</button><button data-k="throw">ΔΙΣΚΟΣ</button><button data-k="bass">ΜΠΑΣΟ</button></div>
+<div id="pad"><button data-k="left" aria-label="Αριστερά">◀</button><button data-k="right" aria-label="Δεξιά">▶</button><button data-k="jump">ΑΛΜΑ</button><button data-k="throw">ΔΙΣΚΟΣ</button><button data-k="bass">ΜΠΑΣΟ</button><button data-k="pause" aria-label="Παύση">II</button></div>
 <script type="module" src="/src/main.ts"></script></body></html>

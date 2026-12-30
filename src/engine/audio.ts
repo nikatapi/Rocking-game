@@ -39,6 +39,8 @@ export function unlock() {
   }
   dlp.connect(droneGain); droneGain.connect(musicBus); setMood(mood)
 }
+/** Silence everything while the app or tab is in the background. */
+export function background(hidden: boolean) { if (ctx) void (hidden ? ctx.suspend() : ctx.resume()) }
 export function toggleMute() { muted = !muted; if (ctx) master.gain.setTargetAtTime(muted ? 0 : 0.8, ctx.currentTime, 0.02) }
 export function setMood(m: Mood) {
   mood = m; if (!ctx) return

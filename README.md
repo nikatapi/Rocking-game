@@ -14,3 +14,12 @@ Keys: arrows or A/D to move, Space or Z to jump, X to throw, C for bass, P to pa
 - `src/engine/StageScene.ts` holds the rules, enemies and boss.
 
 Record covers, music and characters are original. The rescued editor is drawn hooded and faceless, not as a likeness.
+
+## Android and web builds
+
+Every push runs `.github/workflows/build.yml`: gameplay tests, an APK, then an install-and-play check on an Android emulator.
+
+- **APK:** Releases > "Test build" > `rocking-game.apk`. Each build installs over the previous one.
+- **Web:** pushes to `main` publish to GitHub Pages once the repo is public and Settings > Pages > Source is "GitHub Actions".
+
+`android/` is a small WebView shell around `dist/index.html`, with no permissions. `android/debug.keystore` is a test key, not for a store release.

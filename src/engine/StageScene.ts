@@ -27,10 +27,11 @@ export class StageScene extends Phaser.Scene {
   bossState: 'none' | 'fight' | 'won' = 'none'; gate?: Phaser.GameObjects.Rectangle; bar!: Phaser.GameObjects.Graphics; barName!: Phaser.GameObjects.Text
   fader!: Phaser.GameObjects.Rectangle; paused = false; pauseBox!: Phaser.GameObjects.Container; busy = false; done = false; npc?: Phaser.GameObjects.Sprite; msg?: Phaser.GameObjects.Text
   bits!: Phaser.GameObjects.Particles.ParticleEmitter; grid!: Phaser.GameObjects.Graphics
+  wantPause = false
   constructor() { super('stage') }
 
   create(d: StageData) {
-    Object.assign(this, { d, foes: [], rivers: [], dice: [], hazards: [], flags: [], pickups: [], talkers: [], hud: [], hudRec: [], layers: [], hp: MAXHP, got: new Set(), hasBass: false, deaths: 0, clock: 0, boss: null, bossState: 'none', gate: undefined, paused: false, busy: false, done: false, npc: undefined, msg: undefined, inv: 0, bassCd: 0, shotCd: 0, stun: 0, face: 1, bubbleNow: '', mood: 'shore' })
+    Object.assign(this, { d, foes: [], rivers: [], dice: [], hazards: [], flags: [], pickups: [], talkers: [], hud: [], hudRec: [], layers: [], hp: MAXHP, got: new Set(), wantPause: false, hasBass: false, deaths: 0, clock: 0, boss: null, bossState: 'none', gate: undefined, paused: false, busy: false, done: false, npc: undefined, msg: undefined, inv: 0, bassCd: 0, shotCd: 0, stun: 0, face: 1, bubbleNow: '', mood: 'shore' })
     clearPresses(); audio.setMood('shore'); this.beat.reset()
     const W = d.width * T, H = d.height * T
     this.physics.world.setBounds(0, -200, W, H + 400); this.cameras.main.setBounds(0, 0, W, H).setRoundPixels(true)
@@ -112,14 +113,15 @@ export class StageScene extends Phaser.Scene {
     this.bar = fix(this.add.graphics()); this.barName = fix(label(this, 240, 240, this.d.boss.name)).setOrigin(.5).setVisible(false).setShadow(1, 1, '#0d1620', 0)
     this.bubbleBox = this.add.graphics(); this.bubbleText = label(this, 0, 0, '', 8, '#10202a', 190); this.bubble = this.add.container(0, 0, [this.bubbleBox, this.bubbleText]).setDepth(20).setVisible(false)
     const bg = this.add.rectangle(0, 0, 480, 270, 0x0b1218, .75).setOrigin(0)
-    this.pauseBox = fix(this.add.container(0, 0, [bg, label(this, 240, 110, 'ΠΑΥΣΗ', 16, '#ffe2a0').setOrigin(.5), label(this, 240, 145, 'P: συνέχεια     M: ήχος').setOrigin(.5)])).setDepth(60).setVisible(false)
+    this.pauseBox = fix(this.add.container(0, 0, [bg, label(this, 240, 110, 'ΠΑΥΣΗ', 16, '#ffe2a0').setOrigin(.5), label(this, 240, 145, matchMedia('(pointer:coarse)').matches ? 'Πάτα ξανά το II για συνέχεια' : 'P: συνέχεια     M: ήχος').setOrigin(.5)])).setDepth(60).setVisible(false)
     for (const c of this.pauseBox.list as Phaser.GameObjects.Text[]) c.setScrollFactor(0)
   }
 
   // ---- main loop ----
   update(_t: number, ms: number) {
     if (pressed('mute')) audio.toggleMute()
-    if (pressed('pause') && !this.done) { this.paused = !this.paused; this.pauseBox.setVisible(this.paused); this.paused ? this.physics.world.pause() : this.physics.world.resume(); this.paused ? this.tweens.pauseAll() : this.tweens.resumeAll(); this.time.paused = this.paused }
+    if ((pressed('pause') || this.wantPause && !this.paused) && !this.done) { this.paused = !this.paused; this.pauseBox.setVisible(this.paused); this.paused ? this.physics.world.pause() : this.physics.world.resume(); this.paused ? this.tweens.pauseAll() : this.tweens.resumeAll(); this.time.paused = this.paused }
+    this.wantPause = false
     if (this.paused) return
     // Must run before player(), which consumes the jump press.
     if (this.done && pressed('jump')) { this.scene.start('title'); return }

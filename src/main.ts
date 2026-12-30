@@ -52,5 +52,9 @@ const game = new Phaser.Game({
   scene: [Boot, Title, StageScene],
 })
 bindInput(audio.unlock)
+addEventListener('visibilitychange', () => {
+  audio.background(document.hidden)
+  if (document.hidden && game.scene.isActive('stage')) (game.scene.getScene('stage') as StageScene).wantPause = true
+})
 // Hook for the automated playthrough in test/.
 ;(window as any).__rk = { game, held, press, release }
