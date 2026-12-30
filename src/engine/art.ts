@@ -70,6 +70,10 @@ const covers: Record<string, (p: Pen) => void> = {
   'v-heart': p => { p.r(1, 1, 16, 16, '#6d7376').disc(6, 7, 3, '#3a3f44').disc(11, 7, 3, '#3a3f44'); for (let i = 0; i < 7; i++) p.r(3 + i, 9 + i, 12 - i * 2, 1, '#3a3f44'); p.line(9, 5, 7, 9, '#b83a3a').line(7, 9, 10, 13, '#b83a3a') },
   'v-gate': p => { p.r(1, 1, 16, 16, '#7a2a1a').r(3, 4, 12, 13, '#1a1012'); for (let i = 0; i < 4; i++) p.r(4 + i * 3, 3, 1, 14, '#c9a06a'); p.r(3, 8, 12, 1, '#c9a06a') },
   'v-nine': p => { p.r(1, 1, 16, 16, '#a3221f'); for (let i = 0; i < 9; i++) p.r(3 + i % 3 * 5, 3 + Math.floor(i / 3) * 5, 3, 3, '#e9dfc7').r(3 + i % 3 * 5, 4 + Math.floor(i / 3) * 5, 1, 1, INK).r(5 + i % 3 * 5, 4 + Math.floor(i / 3) * 5, 1, 1, INK) },
+  'm-ok': p => { p.r(1, 1, 16, 16, '#dfe9ee').line(1, 14, 16, 5, '#a9c3d2', 2).line(3, 4, 14, 14, '#c3d6e0', 2).r(4, 7, 4, 5, '#35506a').r(5, 8, 2, 3, '#dfe9ee').r(10, 7, 1, 5, '#35506a').line(13, 7, 11, 9, '#35506a').line(11, 9, 13, 11, '#35506a') },
+  'm-door': p => { p.r(1, 1, 16, 16, '#1c1a2a').r(5, 3, 8, 14, '#6a7a9a').r(6, 4, 6, 13, '#e8f0ff'); for (let y = 0; y < 13; y++) p.r(6, 4 + y, 3, 1, '#3a3a5a'); p.r(8, 10, 1, 1, '#ffd98a') },
+  'm-slash': p => { p.r(1, 1, 16, 16, '#101216').line(5, 15, 9, 2, '#e8e8e0', 2).line(10, 15, 14, 2, '#e8e8e0', 2) },
+  'm-member': p => { p.r(1, 1, 16, 16, '#d9a08a').disc(9, 8, 5, '#f0d2b8'); for (let i = 0; i < 7; i++) p.r(3 + i * 2, 13, 1, 4, i % 3 ? '#fff' : '#2a2030') },
   folk: p => { p.r(1, 1, 16, 16, '#12282c').disc(9, 9, 6, '#1f4c4c').disc(9, 9, 4, '#12282c').line(4, 14, 14, 4, '#d8c48a').line(4, 4, 14, 14, '#d8c48a').r(8, 8, 3, 3, '#e2653a') },
 }
 
@@ -96,6 +100,14 @@ Object.assign(posters, {
   colour: p => { ['#e2653a', '#ffd98a', '#7fd6c4', '#8a5ac0', '#e24a7a'].forEach((c, i) => p.r(i * 4, 0, 4, 20, c)); p.r(6, 6, 8, 8, '#15151c').r(8, 8, 1, 2, '#fff').r(11, 8, 1, 2, '#fff') },
   weekend: p => { p.r(0, 0, 20, 20, '#1c2a4a').disc(14, 5, 2, '#fff0cc').r(3, 11, 9, 8, '#e8e2d0').r(5, 14, 2, 3, '#ffb36b').line(2, 11, 7, 7, '#8a3a3a', 2).line(12, 11, 7, 7, '#8a3a3a', 2) },
   company: p => { p.r(0, 0, 20, 20, '#8a1a24'); for (let i = 0; i < 3; i++) p.disc(4 + i * 6, 8, 2, '#f4ecd6').r(3 + i * 6, 11, 3, 6, '#15151c') },
+  falling: p => { p.r(0, 0, 20, 20, '#c23049'); for (let i = 0; i < 6; i++) p.r(2 + (i * 7) % 15, 1 + i * 3, 4, 3, i % 2 ? '#fff0d0' : '#15151c') },
+  frozen: p => { p.r(0, 0, 20, 20, '#141c34'); for (let i = 0; i < 4; i++) p.r(2 + i * 5, 0, 2, 20, '#e8f0f8'); p.disc(10, 9, 4, '#8ac4e8').r(8, 8, 1, 2, INK).r(12, 8, 1, 2, INK) },
+  nine: p => { p.r(0, 0, 20, 20, '#8a8478'); for (let i = 0; i < 9; i++) p.disc(4 + i % 3 * 6, 4 + Math.floor(i / 3) * 6, 1, '#1c1a18') },
+  sanctuary: p => { p.r(0, 0, 20, 20, '#1a1a30').r(5, 7, 10, 13, '#5a6a9a').disc(10, 7, 4, '#5a6a9a').r(8, 9, 4, 11, '#e8f0ff').line(10, 1, 10, 4, '#e8f0ff').line(8, 2, 12, 2, '#e8f0ff') },
+  killing: p => { p.r(0, 0, 20, 20, '#6a5a4a').disc(10, 10, 7, '#2a2420').line(10, 10, 10, 5, '#e8dcc0').line(10, 10, 14, 12, '#c23030') },
+  dopamine: p => { p.r(0, 0, 7, 20, '#2a8a5a').r(7, 0, 6, 20, '#f4f0e4').r(13, 0, 7, 20, '#e2853a').disc(10, 10, 4, '#e24a9a').r(8, 9, 1, 1, INK).r(12, 9, 1, 1, INK).r(8, 12, 5, 1, INK) },
+  cannonball: p => { p.r(0, 0, 20, 20, '#f0c84a').disc(12, 8, 4, '#15151c').disc(11, 7, 1, '#6a6a7a').line(1, 17, 7, 11, '#c23030', 2).line(3, 18, 9, 13, '#fff', 1) },
+  broco: p => { p.r(0, 0, 20, 20, '#5a2a8a'); for (let i = 0; i < 5; i++) p.disc(10, 10, 9 - i * 2, i % 2 ? '#e24a9a' : '#4ad0c0') },
   lavender: p => { p.r(0, 0, 20, 20, '#efe6f4'); for (let i = 0; i < 6; i++) { const x = 2 + i * 3; p.r(x, 9, 1, 10, '#5a8a5a').r(x - 1, 3 + i % 2 * 2, 3, 7, '#8a5ac0') } },
   fever: p => { for (let y = 0; y < 20; y++) p.r(0, y, 20, 1, y % 4 < 2 ? '#e2653a' : '#c23a6a'); p.disc(10, 10, 5, '#ffe2a0').r(7, 9, 2, 1, INK).r(12, 9, 2, 1, INK).r(8, 13, 5, 1, INK) },
   bridge: p => { p.r(0, 0, 20, 20, '#23384a').r(0, 13, 20, 2, '#e2a12f').r(4, 3, 2, 12, '#e2a12f').r(14, 3, 2, 12, '#e2a12f').line(5, 4, 10, 11, '#ffe2a0').line(15, 4, 10, 11, '#ffe2a0').r(0, 17, 20, 3, '#2f8c93') },
@@ -138,6 +150,13 @@ const props: Record<string, { w: number; h: number; draw: (p: Pen) => void }> = 
   pens: { w: 34, h: 20, draw: p => { p.line(2, 17, 14, 11, '#4a78b0', 2).line(17, 12, 27, 17, '#4a78b0', 2).line(8, 18, 20, 16, '#c23049', 2).line(22, 8, 31, 14, '#c23049', 2).line(12, 6, 18, 10, '#e9dfc7', 2).r(14, 10, 2, 1, INK).r(5, 17, 24, 2, '#c9c2ae') } },
   deadheart: { w: 56, h: 64, draw: p => { p.disc(17, 19, 14, '#565d63').disc(38, 19, 14, '#565d63'); for (let y = 0; y < 34; y++) { const w = 51 - y * 1.45; p.r(28 - w / 2, 23 + y, w, 1, '#565d63') } p.disc(14, 15, 5, '#767e84').line(29, 10, 22, 24, '#c23a3a', 2).line(22, 24, 33, 34, '#c23a3a', 2).line(33, 34, 26, 48, '#c23a3a', 2).r(16, 57, 24, 6, '#3d4348') } },
   choir: { w: 84, h: 40, draw: p => { ['#c2703a', '#3f7a6a', '#7a4a8a', '#b8963a'].forEach((c, i) => { const x = 4 + i * 20, u = i % 2; p.r(x + 2, 16 + u, 11, 14, c).r(x + 3, 6 + u, 9, 10, '#d8b494').r(x + 3, 4 + u, 9, 3, ['#3a2a20', '#8a3a20', '#15151c', '#c9a05a'][i]).r(x + 6, 11 + u, 4, 4 - u, '#4a1c1c').r(x + 5, 8 + u, 1, 1, INK).r(x + 9, 8 + u, 1, 1, INK).r(x + 3, 30 + u, 3, 9 - u, '#23202c').r(x + 9, 30 + u, 3, 9 - u, '#23202c').line(x + 12, 19 + u, x + 15, 12, c, 3).r(x + 13, 4, 5, 8, '#e2a12f').r(x + 13, 3, 5, 2, '#fff6d0') }) } },
+  booklets: { w: 38, h: 22, draw: p => { ['#c23049', '#dfe9ee', '#35506a', '#ffd98a', '#7fa0b4'].forEach((c, i) => p.r(5 + (i * 3) % 5, 17 - i * 4, 26, 4, c).r(5 + (i * 3) % 5, 20 - i * 4, 26, 1, '#f8f4e8')) } },
+  crt: { w: 58, h: 60, draw: p => { p.r(4, 2, 50, 40, '#d8d2bc').r(4, 2, 50, 3, '#f0ecd8').r(4, 38, 50, 4, '#a8a28c').r(9, 7, 40, 28, '#1c3a5a').r(16, 13, 26, 16, '#e8eef2').r(16, 13, 26, 4, '#5a8ab0').r(23, 21, 5, 6, '#1c3a5a').r(24, 22, 3, 4, '#e8eef2').r(31, 21, 1, 6, '#1c3a5a').line(35, 21, 32, 24, '#1c3a5a').line(32, 24, 35, 26, '#1c3a5a').r(46, 39, 3, 2, '#5ad07a').r(20, 42, 18, 6, '#a8a28c').r(10, 48, 38, 10, '#d8d2bc').r(13, 51, 32, 1, '#8a846e').r(13, 54, 32, 1, '#8a846e') } },
+  door: { w: 28, h: 46, draw: p => { p.r(2, 2, 24, 43, '#3a4a5c').r(5, 5, 18, 40, '#5d7084').r(7, 8, 14, 13, '#4a5c70').r(7, 25, 14, 16, '#4a5c70').r(19, 24, 2, 3, '#c9b070') } },
+  dooropen: { w: 34, h: 46, draw: p => { p.r(2, 2, 24, 43, '#3a4a5c').r(5, 5, 18, 40, '#e8f6ff').r(8, 8, 12, 37, '#ffffff'); for (let i = 0; i < 9; i++) p.r(23 + i, 5 + i * .6, 1, 40 - i * .5, i % 4 ? '#5d7084' : '#4a5c70'); p.r(30, 25, 2, 3, '#c9b070') } },
+  slashes: { w: 96, h: 190, draw: p => { for (let y = 0; y < 186; y++) for (const x of [2, 46]) p.r(x + (186 - y) * .2, 2 + y, 12, 1, '#2a3f58').r(x + (186 - y) * .2, 2 + y, 2, 1, '#6fd0e8') } },
+  comment: { w: 24, h: 24, draw: p => { p.r(2, 2, 20, 14, '#101820').line(7, 13, 10, 4, '#6fd0e8', 2).line(13, 13, 16, 4, '#6fd0e8', 2).r(11, 16, 2, 7, '#33424d') } },
+  upright: { w: 40, h: 40, draw: p => { p.r(2, 3, 34, 34, '#2a2228').r(2, 3, 34, 3, '#4a3c44').r(2, 21, 36, 5, '#1a1418'); for (let i = 0; i < 11; i++) p.r(4 + i * 3, 21, 2, 3, '#f4f0e4'); p.r(10, 9, 16, 9, '#f4ecd6').r(12, 11, 12, 1, '#6a5a50').r(12, 14, 9, 1, '#6a5a50').r(4, 36, 3, 3, '#1a1418').r(31, 36, 3, 3, '#1a1418') } },
   stone: { w: 26, h: 46, draw: p => { for (let y = 0; y < 44; y++) { const w = 13 + Math.sin(y / 14) * 4 + y / 9; p.r(13 - w / 2, 1 + y, w, 1, '#76868c').r(13 - w / 2, 1 + y, 3, 1, '#a3b1b3') } for (let i = 0; i < 8; i++) p.r(9, 8 + i * 4, 4 + hash(i, 97) * 6, 1, '#35454e'); p.r(4, 42, 18, 3, '#6f8f3f') } },
 }
 
@@ -195,6 +214,22 @@ export function makeSprites(s: Phaser.Scene) {
     p.r(10, 12, 4, on ? 4 : 2, on ? '#d64545' : INK).r(18, 12, 4, on ? 4 : 2, on ? '#d64545' : INK)
   }))
   sheet(s, 'hand', 32, 32, [0, 1].map(k => (p: Pen) => { p.r(11, 0, 10, 8, '#4a5a2a').r(6, 7, 20, 15, '#eab68c').r(6, 7, 20, 3, '#c98e66').r(1, 9 + k, 6, 5, '#eab68c'); for (let i = 0; i < 4; i++) p.r(6 + i * 5, 21, 4, 8 - (i === 3 ? 2 : 0), '#eab68c').r(10 + i * 5, 21, 1, 7, '#a86a48') }))
+  sheet(s, 'bug', 26, 28, [0, 1].map(k => (p: Pen) => { p.r(6, 9, 14, 14, '#c23a5a').r(6, 9, 14, 3, '#e86a80').r(12, 12, 2, 11, '#7a1c34').r(8, 14, 3, 3, '#7a1c34').r(16, 14, 3, 3, '#7a1c34').r(8, 4, 10, 6, '#23202c').r(10, 6, 2, 2, '#fff').r(15, 6, 2, 2, '#fff').line(9, 4, 6, 1, '#23202c').line(17, 4, 20, 1, '#23202c'); for (let i = 0; i < 3; i++) p.line(6, 13 + i * 4, 2, 15 + i * 4 + (i + k) % 2 * 2, '#23202c', 2).line(19, 13 + i * 4, 22, 15 + i * 4 + (i + k + 1) % 2 * 2, '#23202c', 2) }))
+  sheet(s, 'cursor', 30, 22, [0, 1].map(k => (p: Pen) => { for (let y = 0; y < 15; y++) p.r(17 - y * .9, 2 + y, 1 + y * .9, 1, '#fff'); p.r(15, 14, 3, 6, '#fff').r(19 + k, 3, 5, 1, '#6fd0e8').r(20 + k, 7, 6, 1, '#6fd0e8').r(19 + k, 11, 4, 1, '#6fd0e8') }))
+  sheet(s, 'error', 32, 32, [false, true].map(on => (p: Pen) => { p.r(2, 4, 28, 24, '#e8eef2').r(2, 4, 28, 6, on ? '#c23030' : '#5a8ab0').r(25, 5, 3, 3, '#fff').disc(16, 18, 6, on ? '#e23a3a' : '#c26a6a').line(13, 15, 18, 20, '#fff', 2).line(18, 15, 13, 20, '#fff', 2) }))
+  sheet(s, 'booklet', 44, 18, [p => p.r(8, 3, 14, 13, '#f8f4e8').r(22, 3, 14, 13, '#e4dcc4').r(21, 2, 2, 15, '#c23049').r(10, 6, 9, 1, '#6a7a8a').r(10, 9, 10, 1, '#6a7a8a').r(10, 12, 7, 1, '#6a7a8a').r(25, 5, 8, 8, '#5a8ab0')])
+  sheet(s, 'leaf', 52, 14, [0, 1].map(k => (p: Pen) => p.r(1, 2, 50, 7, k ? '#e8c8b0' : '#fffaf0').r(1, 8, 50, 2, '#b8a888').r(25, 1, 2, 10, '#c23049').r(5, 4, 16, 1, '#8a9aa8').r(5, 6, 12, 1, '#8a9aa8').r(30, 4, 17, 1, '#8a9aa8').r(30, 6, 9, 1, '#8a9aa8')))
+  sheet(s, 'popup', 52, 26, [0, 1].map(k => (p: Pen) => { p.r(1, 1, 50, 23, '#e8eef2').r(1, 1, 50, 6, k ? '#c23049' : '#4a80a8').r(45, 2, 4, 3, '#fff').r(17, 10, 18, 11, k ? '#a9b8c4' : '#cfdbe4').r(17, 20, 18, 1, '#6a7f90').r(21, 12, 5, 6, '#23384a').r(23, 14, 1, 2, '#e8eef2').r(28, 12, 1, 6, '#23384a').line(32, 12, 29, 15, '#23384a').line(29, 15, 32, 17, '#23384a') }))
+  sheet(s, 'algo', 96, 76, [0, 1].map(k => (p: Pen) => {
+    p.r(4, 6, 88, 58, '#1a2430').r(4, 6, 88, 3, '#3a4c60').r(9, 12, 78, 46, k ? '#5a1230' : '#0a1a2c'); for (let i = 0; i < 9; i++) p.r(14 + i * 8, 52 - hash(i, 201 + k) * 12, 5, 4 + hash(i, 201 + k) * 12, k ? '#a83a5a' : '#1f5a78')
+    p.disc(48, 32, 13, '#e8f6ff').disc(48, 32, 7, k ? '#e23a4a' : '#2f9ac0').disc(48, 32, 3, INK).r(45, 28, 2, 2, '#fff').r(18, 18, 12, 2, '#6fd0e8').r(18, 24, 9, 2, '#6fd0e8').line(68, 18, 78, 26, '#6fd0e8', 2).line(68, 26, 78, 18, '#6fd0e8', 2)
+    p.r(18, 64, 6, 8, '#3a4c60').r(72, 64, 6, 8, '#3a4c60').r(30, 66, 36, 4, k ? '#ff5a8a' : '#6fd0e8')
+  }))
+  // Faceless too, nose in the booklet.
+  sheet(s, 'reader', 40, 42, [0, 1].map(b => (p: Pen) => {
+    p.r(14, 30, 5, 10, '#22262e').r(21, 30, 5, 10, '#22262e').r(13, 38, 7, 3, '#101218').r(21, 38, 7, 3, '#101218').r(12, 14 + b, 16, 20 - b, '#35506a').r(12, 14 + b, 4, 20 - b, '#263c52').r(13, 3 + b, 14, 12, '#263c52').r(17, 7 + b, 9, 7, '#0e1116').r(19, 9 + b, 1, 1, '#ffe2a0').r(23, 9 + b, 1, 1, '#ffe2a0')
+    p.r(24, 18 + b, 7, 3, '#35506a').r(27, 15 + b, 6, 9, '#f8f4e8').r(33, 15 + b, 5, 9, '#e4dcc4').r(32, 14 + b, 1, 11, '#c23049').r(28, 17 + b, 4, 1, '#6a7a8a').r(28, 20 + b, 3, 1, '#6a7a8a')
+  }))
   sheet(s, 'tuner', 26, 28, [0, 1].map(k => (p: Pen) => { p.r(4, 2, 18, 18, '#3a4650').r(4, 2, 18, 3, '#5d6f7c').r(6, 6, 14, 9, '#bfe8b0').line(13, 14, k ? 17 : 9, 8, '#c23030').r(12, 7, 2, 1, INK).r(8, 17, 2, 2, '#c23030').r(12, 17, 2, 2, '#7fd66a').r(16, 17, 2, 2, '#c23030').r(6 + k, 20, 4, 7, '#23202c').r(16 - k, 20, 4, 7, '#23202c') }))
   sheet(s, 'delta', 30, 22, [0, 1].map(k => (p: Pen) => { for (let y = 0; y < 14; y++) p.r(15 - y * .55, 3 + y, 1 + y * 1.1, 1, '#ffd98a'); for (let y = 0; y < 6; y++) p.r(15 - y * .5, 8 + y, 1 + y, 1, '#3a4650'); p.line(9, 11, 2, k ? 4 : 16, '#e8f4ec', 2).line(21, 11, 28, k ? 4 : 16, '#e8f4ec', 2) }))
   sheet(s, 'root', 32, 32, [false, true].map(on => (p: Pen) => { p.r(3, 5, 26, 23, on ? '#8a3a3a' : '#40505a').r(3, 5, 26, 2, on ? '#c25a4a' : '#6d8290').line(7, 18, 10, 23, '#f0f4ea', 2).line(10, 23, 14, 10, '#f0f4ea', 2).r(14, 10, 12, 2, '#f0f4ea').r(17, 15, 6, 2, '#f0f4ea').r(19, 15, 2, 8, '#f0f4ea') }))
@@ -333,6 +368,14 @@ export function makeBackdrops(s: Phaser.Scene) {
   night('l-sky', [[8, 22, 30], [14, 44, 52], [32, 84, 84], [96, 142, 120]], [372, 60, 13]); night('sky-moon', [[10, 14, 34], [22, 34, 66], [60, 82, 116], [136, 150, 158]], [270, 92, 44])
   const pines = (key: string, seed: number, base: number, amp: number, c: string, hi: string) => { const p = new Pen(512, 256); p.r(0, 256 - base * .55, 512, base, c); for (let i = 0; i < 46; i++) { const x = hash(i, seed) * 500 + 6, h = base + hash(i, seed + 1) * amp; for (let y = 0; y < h; y++) { const w = 1 + (y % 13) * .75 + y * .13; p.r(x - w / 2, 256 - h + y, w, 1, y % 13 < 2 ? hi : c) } } s.textures.addCanvas(key, p.cv) }
   pines('l-far', 161, 92, 58, '#1c4a4c', '#2f6664'); pines('l-mid', 171, 58, 56, '#0f2c32', '#1f484a')
+  // Marinis: a pale morning inside the machine.
+  const ms = new Pen(W, H), mst = [[126, 164, 190], [168, 198, 214], [208, 225, 232], [238, 240, 234]]
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x += 2) { const v = Math.min(2.99, y / 210 * 3) + ((x / 2 + y) % 2 ? .08 : -.08), q = Math.max(0, Math.min(2.99, Math.round(v * 6) / 6)), i = Math.floor(q); ms.r(x, y, 2, 1, mix(mst[i], mst[i + 1], q - i)) }
+  const bit = (p: Pen, x: number, y: number, one: boolean, c: string) => one ? p.r(x + 1, y, 1, 5, c) : p.r(x, y, 3, 1, c).r(x, y + 4, 3, 1, c).r(x, y, 1, 5, c).r(x + 2, y, 1, 5, c)
+  ms.g.globalAlpha = .35; for (let c = 0; c < 26; c++) for (let r = 0; r < 9; r++) if (hash(c, r + 210) > .45) bit(ms, 8 + c * 19, 6 + r * 13 + hash(c, 209) * 14, hash(c, r + 230) > .5, '#5f8aa4'); ms.g.globalAlpha = 1; s.textures.addCanvas('m-sky', ms.cv)
+  const chips = (key: string, seed: number, base: number, amp: number, c: string, hi: string, led: string) => { const p = new Pen(512, 256); for (let x = 0, i = 0; x < 512; i++) { const w = Math.min(512 - x, 26 + Math.floor(hash(i, seed) * 34)), h = base + hash(i, seed + 1) * amp; p.r(x + 2, 256 - h, w - 4, h, c).r(x + 2, 256 - h, w - 4, 2, hi); for (let k = 6; k < w - 6; k += 5) p.r(x + k, 256 - h - 4, 2, 4, hi); for (let y = 10; y < h - 4; y += 8) { p.r(x + 6, 256 - h + y, Math.max(2, w - 18), 1, hi); if (hash(x, y + seed) > .5) p.r(x + w - 9, 256 - h + y, 2, 2, led) } x += w } s.textures.addCanvas(key, p.cv) }
+  chips('m-far', 241, 92, 60, '#a4c0d0', '#bdd4e0', '#eef6f8'); chips('m-mid', 251, 60, 52, '#6488a0', '#7ea2b8', '#ffd98a')
+  const bits = new Pen(512, 64); for (let y = 0; y < 64; y++) bits.r(0, y, 512, 1, mix([44, 84, 112], [12, 24, 40], Math.min(1, y / 40))); for (let c = 0; c < 85; c++) for (let r = 0; r < 6; r++) if (hash(c, r + 260) > .4) bit(bits, 1 + c * 6, 3 + r * 8, hash(c, r + 270) > .5, r < 2 ? '#8fd8ec' : '#3f7a98'); s.textures.addCanvas('m-bits', bits.cv)
   const fog = new Pen(512, 64); for (let y = 0; y < 64; y++) fog.r(0, y, 512, 1, mix([78, 124, 118], [10, 26, 32], Math.min(1, y / 38))); for (let i = 0; i < 60; i++) fog.r(hash(i, 181) * 470, hash(i, 182) * 26, 18 + hash(i, 183) * 30, 1, '#a9d6c8'); s.textures.addCanvas('l-fog', fog.cv)
   const sea = new Pen(512, 64)
   for (let y = 0; y < 64; y++) sea.r(0, y, 512, 1, mix([92, 138, 146], [24, 52, 72], y / 64))
@@ -344,6 +387,23 @@ export function makeBackdrops(s: Phaser.Scene) {
   for (let x = 0; x < 480; x += 3) { const top = 34 + Math.sin(x / 46) * 16 + Math.sin(x / 17) * 5, len = 52 + hash(x, 98) * 34; for (let i = 0; i < 8; i++) { au.g.globalAlpha = .5 * (1 - i / 8); au.r(x, top + i * len / 8, 3, len / 8 + 1, i < 3 ? '#8affc9' : i < 6 ? '#4fb8b0' : '#7a5ac0') } }
   s.textures.addCanvas('sky-aurora', au.cv)
   sea.r(0, 0, 512, 1, '#d8c79c'); s.textures.addCanvas('sea', sea.cv)
+}
+
+/** Dark board with copper traces, and rack shelves on the walls indoors. */
+function circuitChunk(p: Pen, d: StageData, ox: number, CW: number, H: number) {
+  const [c0, c1] = d.cave.map(v => v * T), hall = d.boss.x0 * T - 32
+  for (let x = ox; x < ox + CW; x += 2) {
+    const boss = x >= hall; if (!(x >= c0 && x < c1) && !boss) continue
+    const rack = Math.floor(x / 64), e = x % 64; p.r(x - ox, 0, 2, H, e < 4 ? '#0b131c' : boss ? '#14202e' : '#16222e'); if (e < 4) continue
+    for (let y = 6; y < H; y += 14) { p.r(x - ox, y, 2, 1, '#223446'); if (e > 8 && e < 30 && e % 4 === 0) p.r(x - ox, y + 5, 2, 3, '#1c2c3c'); if (e > 40 && e % 6 === 0 && hash(x, y) > .55) p.r(x - ox, y + 5, 2, 2, hash(y, rack) > .5 ? '#4ac08a' : boss ? '#ff5a8a' : '#6fd0e8') }
+  }
+  for (const [sx, sy, sw, sh] of d.solids) for (let bx = sx * T; bx < (sx + sw) * T; bx += 8) {
+    if (bx + 8 < ox || bx > ox + CW) continue
+    const X = bx - ox, top = sy * T, h = sh * T, ceil = sy === 0
+    for (let y = 0; y < h; y += 8) { const dk = ceil ? .5 : Math.min(.8, y / 170), n = hash(Math.floor(bx / 8), Math.floor(y / 8) + sy * 31), tr = mix([94, 190, 204], [28, 58, 76], dk); p.r(X, top + y, 8, 8, mix([34, 62, 84], [12, 20, 32], dk)); if (n > .74) p.r(X, top + y + 3, 8, 1, tr); else if (n > .56) p.r(X + 3, top + y, 1, 8, tr); else if (n > .48) p.r(X + 2, top + y + 2, 3, 3, mix([224, 170, 90], [70, 52, 40], dk)) }
+    if (ceil) p.r(X, top + h - 3, 8, 3, '#c9d8e0'); else p.r(X, top, 8, 4, '#eef4f4').r(X, top + 3, 8, 1, '#9ab4c2').r(X, top + 4, 8, 1, '#0f1c28'); if (!ceil && bx % 16 === 0) p.r(X + 2, top + 5, 4, 2, '#e0aa5a')
+  }
+  for (const [sx, sy, sw] of d.slabs) { const X = sx * T - ox, y = sy * T, w = sw * T; p.r(X, y, w, 6, '#35506a').r(X, y, w, 2, '#eef4f4'); for (let i = 3; i < w; i += 8) p.r(X + i, y + 6, 2, 3, '#e0aa5a') }
 }
 
 /** Slate blocks ruled like graph paper, with a chalk edge and axis ticks. */
@@ -394,6 +454,7 @@ export function makeTerrain(s: Phaser.Scene, d: StageData) {
   for (let c = 0; c < n; c++) {
     const key = `terrain-${d.id}-${c}`; keys.push(key); if (s.textures.exists(key)) continue
     const p = new Pen(CW, H), ox = c * CW
+    if (d.skin.terrain === 'circuit') { circuitChunk(p, d, ox, CW, H); s.textures.addCanvas(key, p.cv); continue }
     if (d.skin.terrain === 'chalk') { chalkChunk(p, d, ox, CW, H); s.textures.addCanvas(key, p.cv); continue }
     if (d.skin.terrain === 'theatre') { theatreChunk(p, d, ox, CW, H); s.textures.addCanvas(key, p.cv); continue }
     // Cave back wall

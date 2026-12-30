@@ -2,11 +2,11 @@
 export interface StageData {
   /** Texture names and wording that differ per stage. */
   skin: {
-    walker: string; gull: string; quant: string; heavy: string; npc: string; power: string; terrain: 'basalt' | 'theatre' | 'chalk'
+    walker: string; gull: string; quant: string; heavy: string; npc: string; power: string; terrain: 'basalt' | 'theatre' | 'chalk' | 'circuit'
     sky: string; far: string; mid: string; sea: string; wall?: string; cloudTint: number; rain: boolean
   }
-  /** bass: shockwave. light: switches between the grey world (0) and the dream (1). voice: turns every curve upside down. */
-  power: { kind: 'bass' | 'light' | 'voice'; button: string; found: string }
+  /** bass: shockwave. light: switches between the grey world (0) and the dream (1). voice: turns every curve upside down. paste: drops a page to stand on, two per jump. */
+  power: { kind: 'bass' | 'light' | 'voice' | 'paste'; button: string; found: string }
   /** What other stages gain once all five records here are found. */
   assist: string
   /** x, y, w, world. One-way ledges that exist in one world only. */
@@ -15,6 +15,14 @@ export interface StageData {
   walls?: [number, number, number, number, 0 | 1][]
   /** n platforms along a graph around the axis y. World 1 mirrors the graph. */
   curves?: { x: number; y: number; n: number; gap: number; amp: number; kind: 'line' | 'sine' | 'beat' | 'flat' | 'steps'; k?: number; speed?: number }[]
+  /** x, y. Pop-up windows that close shortly after you step on them. */
+  popups?: [number, number][]
+  /** Vertical beams. A pasted page stops them. With a beat they take turns. */
+  lasers?: { x: number; y0: number; y1: number; beat?: 0 | 1 }[]
+  /** Doors on a floor; only those with `to` lead anywhere. */
+  doors?: { x: number; y: number; to?: [number, number] }[]
+  /** n floor keys; the given record appears once all have been stepped on. */
+  piano?: { x: number; y: number; n: number; record: number }
   /** x, y. Numbered drums that throw the player up. */
   drums?: [number, number][]
   /** x, y, w, h. Updrafts, dream world only. */
@@ -48,6 +56,6 @@ export interface StageData {
   carvings: { x: number; y: number; text: string }[]
   cave: [number, number]
   bass: [number, number]
-  boss: { x0: number; x1: number; floor: number; name: string; kind: 'metronome' | 'prompter' | 'tuner'; acts: [string, string] }
+  boss: { x0: number; x1: number; floor: number; name: string; kind: 'metronome' | 'prompter' | 'tuner' | 'algorithm'; acts: [string, string] }
   ending: string[]
 }

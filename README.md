@@ -1,6 +1,6 @@
 # Rocking-game
 
-Side-scroller based on the Rocking.gr editorial team: one short stage per editor. Stages so far: Αντώνης Καλαμούτσος (Atlantic coast, bass), Χρήστος Καραδημήτρης (Theatre of Dreams, light that switches between two worlds) and Βλάσης Λέττας (graph-paper forest, an off-key voice that turns every curve upside down).
+Side-scroller based on the Rocking.gr editorial team: one short stage per editor. Stages so far: Αντώνης Καλαμούτσος (Atlantic coast, bass), Χρήστος Καραδημήτρης (Theatre of Dreams, light that switches between two worlds), Βλάσης Λέττας (graph-paper forest, an off-key voice that turns every curve upside down) and Αντώνης Μαρίνης (inside a computer, booklet pages that become platforms and block beams).
 
     npm install
     npm run dev      # play while editing
