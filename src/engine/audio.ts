@@ -3,7 +3,9 @@ export const EIGHTH = 0.215
 let ctx: AudioContext | null = null, master: GainNode, musicBus: GainNode, fxBus: GainNode, noise: AudioBuffer
 let drive: WaveShaperNode, droneGain: GainNode, seaGain: GainNode
 export let muted = false
-export type Mood = 'title' | 'shore' | 'river' | 'cave' | 'boss1' | 'boss2' | 'boss3' | 'calm'
+export type Mood = 'title' | 'shore' | 'river' | 'cave' | 'boss1' | 'boss2' | 'boss3' | 'calm' | 'grey' | 'dream' | 'act1' | 'act2' | 'act3'
+/** Eighths per bar. A list means a new random length each bar. */
+const BAR: Record<Mood, number | number[]> = { title: 7, shore: 7, river: 7, cave: 7, calm: 7, boss1: 8, boss2: 7, boss3: [5, 7, 9], grey: 10, dream: 10, act1: 7, act2: 9, act3: 10 }
 let mood: Mood = 'title'
 const f = (m: number) => 440 * 2 ** ((m - 69) / 12)
 
@@ -44,7 +46,7 @@ export function background(hidden: boolean) { if (ctx) void (hidden ? ctx.suspen
 export function toggleMute() { muted = !muted; if (ctx) master.gain.setTargetAtTime(muted ? 0 : 0.8, ctx.currentTime, 0.02) }
 export function setMood(m: Mood) {
   mood = m; if (!ctx) return
-  const lv: Record<Mood, [number, number]> = { title: [.11, .1], shore: [.1, .1], river: [.08, .08], cave: [.15, .02], boss1: [.03, .03], boss2: [.06, .03], boss3: [.09, .04], calm: [.13, .1] }
+  const lv: Record<Mood, [number, number]> = { title: [.11, .1], shore: [.1, .1], river: [.08, .08], cave: [.15, .02], boss1: [.03, .03], boss2: [.06, .03], boss3: [.09, .04], calm: [.13, .1], grey: [0, .035], dream: [0, .02], act1: [0, .03], act2: [0, .03], act3: [0, .03] }
   droneGain.gain.setTargetAtTime(lv[m][0], ctx.currentTime, 0.6); seaGain.gain.setTargetAtTime(lv[m][1], ctx.currentTime, 0.6)
 }
 
@@ -83,7 +85,7 @@ export class Beat {
   acc = 0; step = -1; bar = 0; len = 7
   constructor(public onStep: (step: number, bar: number) => void = () => {}) {}
   reset() { this.acc = EIGHTH; this.step = -1; this.bar = 0; this.len = this.pick() }
-  pick() { return mood === 'boss1' ? 8 : mood === 'boss3' ? [5, 7, 9][Math.floor(Math.random() * 3)] : 7 }
+  pick() { const n = BAR[mood]; return Array.isArray(n) ? n[Math.floor(Math.random() * n.length)] : n }
   update(dt: number) {
     this.acc += Math.min(dt, .1)
     while (this.acc >= EIGHTH) {
@@ -97,8 +99,9 @@ export class Beat {
 }
 function play(step: number, bar: number, t: number) {
   // The mood can change mid-bar, so a 9-beat boss bar may still be running when a 7-beat tune takes over.
-  const s = mood === 'boss3' ? step : step % (mood === 'boss1' ? 8 : 7)
+  const s = Array.isArray(BAR[mood]) ? step : step % (BAR[mood] as number)
   const b = bar % 8, long = bar % 16 >= 8
+  if (mood === 'grey' || mood === 'dream' || mood.startsWith('act')) return theatre(s, b, bar, t)
   if (mood.startsWith('boss')) {
     if (mood === 'boss1') {
       tone(musicBus, 'square', s === 0 ? 1760 : 1175, t, .03, .1)
@@ -132,6 +135,33 @@ function play(step: number, bar: number, t: number) {
   }
   if (mood === 'title' || mood === 'calm' || long) lead(TUNE[b][s], t, mood === 'river' ? .13 : .11)
 }
+// The theatre: E minor in 5/4. Both worlds share chords and beat, so switching light re-orchestrates the same bar.
+const T_CH = [[52,55,59],[48,52,55],[55,59,62],[50,54,57],[52,55,59],[57,60,64],[48,52,55],[47,51,54]]
+const T_TUNE = [
+  [76,_,_,79,_,78,_,76,74,_],[76,_,_,72,_,_,74,_,76,_],[74,_,_,79,_,83,_,81,79,_],[81,_,_,78,_,_,_,_,_,_],
+  [83,_,_,79,_,78,_,76,79,_],[81,_,84,_,83,_,81,_,79,_],[79,_,_,76,_,72,_,74,76,_],[75,_,_,78,_,_,83,_,_,_]]
+const organ = (m: number, t: number, len: number, v: number) => { for (const [h, k] of [[1, 1], [2, .5], [3, .35], [4, .18]]) tone(musicBus, 'sine', f(m) * h, t, len, v * k, { atk: .02 }) }
+function theatre(s: number, b: number, bar: number, t: number) {
+  const c = T_CH[b], root = c[0] - 12
+  if (mood === 'grey' || mood === 'dream') {
+    const dream = mood === 'dream', i = [0, 1, 2, 3, 2, 1, 2, 3, 2, 1][s]
+    tone(musicBus, 'triangle', f((i === 3 ? c[0] + 12 : c[i]) + 12), t, .7, dream ? .09 : .15)
+    if (s === 0) tone(musicBus, 'sine', f(root), t, 1.6, .28)
+    if (!dream) { if (s === 5 && bar % 2) tone(musicBus, 'sine', f(c[2] + 24), t, 1.6, .06, { vib: true, atk: .2 }); return }
+    if (s === 0 || s === 6) for (const n of c) organ(n, t, s ? .75 : 1.2, .05)
+    if ([0, 3, 4, 6, 8].includes(s)) bassNote(s === 4 ? root + 12 : s === 8 ? root + 7 : root, t, .34)
+    if (s === 0 || s === 3 || s === 6) kick(t, .6); if (s === 4 || s === 8) snare(t, .2); hat(t, s % 2 ? .035 : .07)
+    const m = T_TUNE[b][s]; if (m) { tone(musicBus, 'sawtooth', f(m), t, .55, .1, { cut: 3200, vib: true, atk: .015 }); tone(musicBus, 'triangle', f(m), t, .6, .08, { vib: true }) }
+    return
+  }
+  // Boss: a riff that grows by two beats per act, with organ stabs.
+  const riff = mood === 'act1' ? [40,_,40,43,_,41,40] : mood === 'act2' ? [40,_,40,46,_,45,43,_,41] : [40,40,_,43,_,46,45,_,41,43]
+  const r = riff[s] ? riff[s] - (bar % 4 === 3 ? 2 : 0) : 0
+  if (r) { for (const i of [0, 7]) tone(drive, 'sawtooth', f(r + i), t, .24, .25); bassNote(r - 12 < 28 ? r : r - 12, t, .34) }
+  if (s === 0 || s === 3 || s === 6) kick(t); if (s === 2 || s === 5 || s === 8) snare(t, .24); hat(t, .07)
+  if (s === 0) for (const n of [64, 67, bar % 2 ? 70 : 71]) organ(n, t, .5, .05)
+  if (mood === 'act3' && T_TUNE[b][s]) tone(musicBus, 'square', f(T_TUNE[b][s]), t, .3, .05, { atk: .01 })
+}
 function lead(m: number, t: number, v: number) { if (m) { tone(musicBus, 'triangle', f(m + 12), t, .62, v, { vib: true, atk: .04 }); tone(musicBus, 'square', f(m), t, .4, v * .16, { atk: .04 }) } }
 
 const at = () => (ctx ? ctx.currentTime : 0)
@@ -148,6 +178,7 @@ export const sfx = {
   heart: () => [69, 74].forEach((m, i) => tone(fxBus, 'triangle', f(m), at() + i * .08, .25, .22)),
   check: () => [57, 62, 69].forEach((m, i) => tone(fxBus, 'triangle', f(m), at() + i * .09, .4, .16)),
   dice: () => { for (let i = 0; i < 4; i++) tone(fxBus, 'square', 500 + Math.random() * 700, at() + i * .045, .03, .09) },
+  light: (dream: boolean) => { hiss(fxBus, at(), .25, .16, 'bandpass', dream ? 3200 : 900); (dream ? [64, 71, 76, 83] : [71, 64, 59, 52]).forEach((m, i) => tone(fxBus, 'sine', f(m), at() + i * .035, .5, .14)) },
   bass: () => {
     const m = [26, 28, 29, 31, 33][Math.floor(Math.random() * 5)]
     tone(fxBus, 'sawtooth', f(m + 12), at(), 1, .4, { cut: 900 }); tone(fxBus, 'sine', f(m), at(), 1.1, .8); tone(fxBus, 'triangle', f(m + 24), at(), .35, .15)

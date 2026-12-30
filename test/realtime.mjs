@@ -10,7 +10,7 @@ const tap = () => { const c = AudioNode.prototype.connect; AudioNode.prototype.c
 const level = p => p.evaluate(() => { const d = new Float32Array(32768); window.an.getFloatTimeDomainData(d); let m = 0, q = 0; for (const v of d) { m = Math.max(m, Math.abs(v)); q += v * v } return `peak ${m.toFixed(2)} rms ${Math.sqrt(q / d.length).toFixed(3)}` })
 async function desktop() {
   const p = await b.newPage({ viewport: { width: 960, height: 540 } }); p.on('pageerror', e => errors.push(e.message)); await p.addInitScript(tap)
-  await p.goto(url); await p.waitForFunction(() => window.__rk?.game.scene.isActive('title')); await p.keyboard.press('KeyL'); await p.waitForTimeout(2500); console.log('title', await level(p))
+  await p.goto(url); await p.waitForFunction(() => window.__rk?.game.scene.isActive('title')); await p.keyboard.press('KeyB'); await p.waitForTimeout(2500); console.log('title', await level(p))
   await p.keyboard.press('Space'); await p.waitForTimeout(700)
   const x0 = await p.evaluate(() => window.__rk.game.scene.getScene('stage').p.x); await p.keyboard.down('ArrowRight'); await p.waitForTimeout(1000); await p.keyboard.up('ArrowRight')
   console.log('ran px', Math.round(await p.evaluate(() => window.__rk.game.scene.getScene('stage').p.x) - x0), 'fps', Math.round(await p.evaluate(() => window.__rk.game.loop.actualFps)))

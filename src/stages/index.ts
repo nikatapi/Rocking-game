@@ -1,0 +1,13 @@
+import type { StageData } from './types'
+import { kalamoutsos } from './kalamoutsos'
+import { karadimitris } from './karadimitris'
+export const STAGES: StageData[] = [kalamoutsos, karadimitris]
+
+/** Progress lives in the player's own browser. */
+type Save = Record<string, { cleared: boolean; records: number[] }>
+export function progress(): Save { try { return JSON.parse(localStorage.getItem('klemmeni-lista') ?? '{}') } catch { return {} } }
+export function saveStage(id: string, records: Iterable<number>) {
+  const s = progress(); s[id] = { cleared: true, records: [...new Set([...(s[id]?.records ?? []), ...records])].sort() }
+  try { localStorage.setItem('klemmeni-lista', JSON.stringify(s)) } catch { /* private mode: play on without saving */ }
+}
+export const complete = (d: StageData) => (progress()[d.id]?.records.length ?? 0) >= d.records.length

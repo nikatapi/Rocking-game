@@ -1,8 +1,8 @@
-export type Key = 'left' | 'right' | 'jump' | 'throw' | 'bass' | 'pause' | 'mute'
+export type Key = 'left' | 'right' | 'jump' | 'throw' | 'bass' | 'assist' | 'pause' | 'mute'
 const map: Record<string, Key> = {
   ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
   Space: 'jump', KeyZ: 'jump', ArrowUp: 'jump', KeyW: 'jump',
-  KeyX: 'throw', KeyJ: 'throw', KeyC: 'bass', KeyK: 'bass',
+  KeyX: 'throw', KeyJ: 'throw', KeyC: 'bass', KeyK: 'bass', KeyV: 'assist', KeyL: 'assist',
   Escape: 'pause', KeyP: 'pause', KeyM: 'mute',
 }
 export const held: Partial<Record<Key, boolean>> = {}

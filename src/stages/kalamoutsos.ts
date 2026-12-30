@@ -3,6 +3,9 @@ import type { StageData } from './types'
 export const kalamoutsos: StageData = {
   id: 'kalamoutsos', editor: 'Αντώνης Καλαμούτσος', title: 'ΠΑΝΩ ΣΤΟΝ ΑΤΛΑΝΤΙΚΟ',
   width: 274, height: 26, sea: 24, start: [4, 18],
+  skin: { walker: 'walker', gull: 'gull', quant: 'quant', heavy: 'mirror', npc: 'bassist', power: 'bass', terrain: 'basalt', sky: 'sky', far: 'far', mid: 'mid', sea: 'sea', cloudTint: 0xffffff, rain: true },
+  power: { kind: 'bass', button: 'ΜΠΑΣΟ', found: 'ΤΟ ΜΠΑΣΟ!' },
+  assist: 'ΜΠΑΣΟ ΤΟΥ ΑΤΛΑΝΤΙΚΟΥ',
   solids: [
     // 1. Shore
     [0, 19, 23, 7], [23, 17, 8, 9], [34, 18, 15, 8], [53, 16, 36, 10],
@@ -75,7 +78,7 @@ export const kalamoutsos: StageData = {
   ],
   cave: [126, 164],
   bass: [74, 14.6],
-  boss: { x0: 243, x1: 273, floor: 18, name: 'Ο ΜΕΓΑΣ ΜΕΤΡΟΝΟΜΟΣ' },
+  boss: { x0: 243, x1: 273, floor: 18, name: 'Ο ΜΕΓΑΣ ΜΕΤΡΟΝΟΜΟΣ', kind: 'metronome', acts: ['ΧΑΝΕΙ ΤΟ ΜΕΤΡΟ: 7/8', 'ΚΑΝΕΝΑ ΜΕΤΡΟ'] },
   ending: [
     'Ωραία. Τώρα το μέτρο ανήκει πάλι σε κανέναν.',
     'Κράτα το μπάσο όσο το χρειάζεσαι. Εγώ έχω να πω δυο λόγια με το ποτάμι.',

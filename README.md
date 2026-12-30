@@ -1,15 +1,15 @@
 # Rocking-game
 
-Side-scroller based on the Rocking.gr editorial team: one short stage per editor. This is the pilot, for Αντώνης Καλαμούτσος.
+Side-scroller based on the Rocking.gr editorial team: one short stage per editor. Stages so far: Αντώνης Καλαμούτσος (Atlantic coast, bass) and Χρήστος Καραδημήτρης (Theatre of Dreams, light that switches between two worlds).
 
     npm install
     npm run dev      # play while editing
     npm run build    # one self-contained file: dist/index.html
     npm test         # after a build; needs Playwright with Chromium
 
-Keys: arrows or A/D to move, Space or Z to jump, X to throw, C for bass, P to pause, M to mute. Phones get on-screen buttons.
+Keys: arrows or A/D to move, Space or Z to jump, X to throw, C for the stage's power, V for a helper, P to pause, M to mute. Phones get on-screen buttons.
 
-- `src/stages/` holds stage data only. A new stage starts as a copy of `kalamoutsos.ts`.
+- `src/stages/` holds stage data only. A new stage starts as a copy of an existing one and is listed in `index.ts`. Finding all five records in a stage makes its editor a one-use helper in the others; progress is kept in the browser.
 - `src/engine/art.ts` paints all graphics in code, `audio.ts` synthesises all music and sound.
 - `src/engine/StageScene.ts` holds the rules, enemies and boss.
 

@@ -5,7 +5,7 @@ import { bindInput, held, press, release, pressed, clearPresses } from './engine
 import * as audio from './engine/audio'
 import { makeBackdrops, makeSprites } from './engine/art'
 import { StageScene } from './engine/StageScene'
-import { kalamoutsos } from './stages/kalamoutsos'
+import { STAGES, complete, progress } from './stages'
 import { label } from './engine/ui'
 
 class Boot extends Phaser.Scene {
@@ -19,6 +19,7 @@ class Boot extends Phaser.Scene {
 
 class Title extends Phaser.Scene {
   beat = new audio.Beat(); clouds!: Phaser.GameObjects.TileSprite; sea!: Phaser.GameObjects.TileSprite
+  pick = -1; name!: Phaser.GameObjects.Text; info!: Phaser.GameObjects.Text
   constructor() { super('title') }
   create() {
     clearPresses(); audio.setMood('title')
@@ -28,19 +29,29 @@ class Title extends Phaser.Scene {
     this.sea = this.add.tileSprite(0, 214, 480, 64, 'sea').setOrigin(0)
     this.add.rectangle(0, 0, 480, 270, 0x0b1218, .42).setOrigin(0)
     label(this, 240, 34, 'Η ΚΛΕΜΜΕΝΗ ΛΙΣΤΑ', 24, '#ffe2a0').setOrigin(.5, 0).setShadow(3, 3, '#a83a3a', 0)
-    label(this, 240, 68, 'Πιλοτική πίστα: Αντώνης Καλαμούτσος', 8, '#f3e9d2').setOrigin(.5, 0)
-    label(this, 240, 98, 'Παραμονές Πρωτοχρονιάς. Το Top 30 της σύνταξης εξαφανίστηκε και η Τάξη απλώνει το πλέγμα της στον Ατλαντικό. Σε στέλνουν να βρεις τον πρώτο συντάκτη.', 8, '#f3e9d2', 400).setOrigin(.5, 0)
+    label(this, 240, 72, 'Παραμονές Πρωτοχρονιάς. Το Top 30 της σύνταξης εξαφανίστηκε, μαζί με τους συντάκτες που το ψήφισαν. Σε στέλνουν να τους βρεις έναν έναν.', 8, '#f3e9d2', 400).setOrigin(.5, 0)
     const touch = matchMedia('(pointer:coarse)').matches
-    label(this, 240, 160, touch ? 'Χρησιμοποίησε τα κουμπιά κάτω από την οθόνη' : 'Κίνηση: βέλη ή A/D     Άλμα: Space ή Z\nΔίσκος: X ή J     Μπάσο: C ή K\nΠαύση: P     Ήχος: M', 8, '#c9dcd8').setOrigin(.5, 0).setAlign('center')
-    const go = label(this, 240, 222, touch ? 'ΑΓΓΙΞΕ ΓΙΑ ΝΑ ΞΕΚΙΝΗΣΕΙΣ' : 'ΠΑΤΑ SPACE ΓΙΑ ΝΑ ΞΕΚΙΝΗΣΕΙΣ', 8, '#ffd98a').setOrigin(.5, 0)
+    label(this, 240, 186, touch ? 'Παίξε με τα κουμπιά στην οθόνη' : 'Κίνηση: βέλη ή A/D     Άλμα: Space ή Z\nΔίσκος: X ή J     Δύναμη: C ή K\nΒοηθός: V     Παύση: P     Ήχος: M', 8, '#c9dcd8').setOrigin(.5, 0).setAlign('center')
+    const go = label(this, 240, 238, touch ? 'ΑΓΓΙΞΕ ΓΙΑ ΝΑ ΞΕΚΙΝΗΣΕΙΣ' : 'ΠΑΤΑ SPACE ΓΙΑ ΝΑ ΞΕΚΙΝΗΣΕΙΣ', 8, '#ffd98a').setOrigin(.5, 0)
     this.tweens.add({ targets: go, alpha: .25, duration: 600, yoyo: true, repeat: -1 })
-    this.input.once('pointerdown', () => this.go())
+    this.name = label(this, 240, 130, '', 8, '#7fd6c4').setOrigin(.5, 0).setAlign('center'); this.info = label(this, 240, 160, '', 8, '#c9dcd8').setOrigin(.5, 0)
+    // First visit starts at the first unfinished stage; after a win, move on to it.
+    if (this.pick < 0 || progress()[STAGES[this.pick].id]?.cleared) { const next = STAGES.findIndex(s => !progress()[s.id]?.cleared); this.pick = next >= 0 ? next : Math.max(0, this.pick) }
+    this.choose(0)
+    // Tap left or right of the middle to change stage, the middle to start.
+    this.input.on('pointerdown', (e: Phaser.Input.Pointer) => e.y > 115 && e.y < 180 && Math.abs(e.x - 240) > 90 ? this.choose(e.x < 240 ? -1 : 1) : this.go())
     this.beat.reset()
   }
-  go() { this.scene.start('stage', kalamoutsos) }
+  choose(d: number) {
+    this.pick = (this.pick + d + STAGES.length) % STAGES.length; const s = STAGES[this.pick], p = progress()[s.id]
+    this.name.setText(`◀   ${this.pick + 1}. ${s.editor}   ▶\n${s.title}`)
+    this.info.setText(!p?.cleared ? 'Νέα πίστα' : complete(s) ? 'Όλοι οι δίσκοι. Βοηθός έτοιμος.' : `Δίσκοι ${p.records.length}/${s.records.length}`)
+  }
+  go() { this.scene.start('stage', STAGES[this.pick]) }
   update(_t: number, dt: number) {
     this.beat.update(dt / 1000); this.clouds.tilePositionX += dt * .008; this.sea.tilePositionX += dt * .012
     if (pressed('mute')) audio.toggleMute()
+    if (pressed('left')) this.choose(-1); if (pressed('right')) this.choose(1)
     if (pressed('jump')) this.go()
   }
 }

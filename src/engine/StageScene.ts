@@ -4,9 +4,10 @@ import { T, makeTerrain } from './art'
 import * as audio from './audio'
 import { held, pressed, clearPresses } from './input'
 import { label } from './ui'
+import { STAGES, complete, saveStage } from '../stages'
 
 type Spr = Phaser.Types.Physics.Arcade.SpriteWithDynamicBody
-interface Foe { s: Spr; type: string; hp: number; x0: number; y0: number; dir: number; st: string; t: number; hurt: number; mirror?: string }
+interface Foe { s: Spr; type: string; hp: number; x0: number; y0: number; dir: number; st: string; t: number; hurt: number; blind: number; mirror?: string }
 interface River { d: StageData['rivers'][0]; head: Spr; col: Phaser.GameObjects.TileSprite; st: 'rest' | 'go' | 'hold' | 'back'; t: number; line: number }
 interface Die { s: Spr; x: number; y: number; st: 'rest' | 'crumble' | 'gone'; t: number; on: boolean }
 
@@ -29,20 +30,24 @@ export class StageScene extends Phaser.Scene {
   fader!: Phaser.GameObjects.Rectangle; paused = false; pauseBox!: Phaser.GameObjects.Container; busy = false; done = false; npc?: Phaser.GameObjects.Sprite; msg?: Phaser.GameObjects.Text
   bits!: Phaser.GameObjects.Particles.ParticleEmitter; grid!: Phaser.GameObjects.Graphics
   wantPause = false
+  /** 0 grey, 1 dream. Only stages whose power is 'light' ever switch. */
+  world: 0 | 1 = 0; duo: { s: Phaser.GameObjects.Sprite; w: 0 | 1; wall: boolean }[] = []; gusts: { o: Phaser.GameObjects.TileSprite; x: number; y: number; w: number; h: number }[] = []
+  pans: { L: Spr; R: Spr; d: NonNullable<StageData['scales']>[0]; weight: number; rest: number }[] = []; ropes!: Phaser.GameObjects.Graphics; tone?: Phaser.FX.ColorMatrix; toneNow = 0
+  helpers: StageData[] = []; hudHelp!: Phaser.GameObjects.Text; swapT = 0
   constructor() { super('stage') }
 
   create(d: StageData) {
-    Object.assign(this, { d, foes: [], rivers: [], dice: [], hazards: [], flags: [], pickups: [], skies: [], toast: undefined, panel: undefined, panelNow: -1, talkers: [], hud: [], hudRec: [], layers: [], hp: MAXHP, got: new Set(), wantPause: false, hasBass: false, deaths: 0, clock: 0, boss: null, bossState: 'none', gate: undefined, paused: false, busy: false, done: false, npc: undefined, msg: undefined, inv: 0, bassCd: 0, shotCd: 0, stun: 0, face: 1, bubbleNow: '', mood: 'shore' })
-    clearPresses(); audio.setMood('shore'); this.beat.reset()
+    Object.assign(this, { d, foes: [], rivers: [], dice: [], hazards: [], flags: [], pickups: [], skies: [], toast: undefined, panel: undefined, panelNow: -1, talkers: [], hud: [], hudRec: [], layers: [], hp: MAXHP, got: new Set(), wantPause: false, world: 0, duo: [], gusts: [], pans: [], tone: undefined, toneNow: 0, swapT: 0, helpers: STAGES.filter(o => o.id !== d.id && complete(o)), hasBass: false, deaths: 0, clock: 0, boss: null, bossState: 'none', gate: undefined, paused: false, busy: false, done: false, npc: undefined, msg: undefined, inv: 0, bassCd: 0, shotCd: 0, stun: 0, face: 1, bubbleNow: '', mood: d.power.kind === 'light' ? 'grey' : 'shore' })
+    clearPresses(); audio.setMood(this.mood); this.beat.reset()
     const W = d.width * T, H = d.height * T
     this.physics.world.setBounds(0, -200, W, H + 400); this.cameras.main.setBounds(0, 0, W, H).setRoundPixels(true)
 
     // Backdrop
-    this.add.image(0, 0, 'sky').setOrigin(0).setScrollFactor(0).setDepth(-50)
+    this.add.image(0, 0, d.skin.sky).setOrigin(0).setScrollFactor(0).setDepth(-50)
     for (const k of d.skies) this.skies.push({ o: this.add.image(0, 0, 'sky-' + k.kind).setOrigin(0).setScrollFactor(0).setDepth(-49.5).setAlpha(0), x0: k.x0 * T, x1: k.x1 * T })
     const layer = (key: string, y: number, h: number, k: number, drift: number, z: number) => { const o = this.add.tileSprite(0, y, 480, h, key).setOrigin(0).setScrollFactor(0).setDepth(z); this.layers.push({ o, k, drift }); return o }
-    layer('clouds', 4, 128, .06, .006, -49); layer('far', 32, 256, .15, 0, -48); layer('mid', 62, 256, .32, 0, -46)
-    this.sea = this.add.tileSprite(0, 0, 480, 64, 'sea').setOrigin(0).setDepth(6); this.sea.y = (d.sea - .4) * T
+    layer('clouds', 4, 128, .06, .006, -49).setTint(d.skin.cloudTint); layer(d.skin.far, 32, 256, .15, 0, -48); layer(d.skin.mid, 62, 256, .32, 0, -46)
+    this.sea = this.add.tileSprite(0, 0, 480, 64, d.skin.sea).setOrigin(0).setDepth(6); this.sea.y = (d.sea - .4) * T
     makeTerrain(this, d).forEach((k, i) => this.add.image(i * 512, 0, k).setOrigin(0).setDepth(0))
     for (const c of d.carvings) label(this, c.x * T, c.y * T, c.text, 8, '#5fa99b').setAlpha(.5).setDepth(1)
 
@@ -54,20 +59,35 @@ export class StageScene extends Phaser.Scene {
     for (const [x, y, w] of d.slabs) { const b = zone(this.slabs, x, y, w, .5); b.checkCollision.down = b.checkCollision.left = b.checkCollision.right = false }
     for (const [x, y, w, h] of d.breaks) for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) { const s = this.breaks.create((x + i) * T + 8, (y + j) * T + 8, 'block') as Phaser.GameObjects.Sprite; s.setDepth(1) }
 
+    // Pieces that exist in one world only
+    const planks = this.physics.add.staticGroup(), walls = this.physics.add.staticGroup()
+    for (const [x, y, w, k] of d.planks ?? []) for (let i = 0; i < w; i++) {
+      const s = planks.create((x + i) * T + 8, y * T + 6, 'plank', k * 2) as Spr; s.setDepth(1); const b = s.body as unknown as Phaser.Physics.Arcade.StaticBody
+      b.setSize(16, 8); b.position.set((x + i) * T, y * T); b.checkCollision.down = b.checkCollision.left = b.checkCollision.right = false; this.duo.push({ s, w: k, wall: false })
+    }
+    for (const [x, y, w, h, k] of d.walls ?? []) for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) this.duo.push({ s: (walls.create((x + i) * T + 8, (y + j) * T + 8, 'pwall', k * 2) as Spr).setDepth(1), w: k, wall: true })
+    for (const [x, y, w, h] of d.winds ?? []) this.gusts.push({ o: this.add.tileSprite(x * T, y * T, w * T, h * T, 'wind').setOrigin(0).setDepth(2), x: x * T, y: y * T, w: w * T, h: h * T })
+    this.ropes = this.add.graphics().setDepth(.8)
+
     // Player
     this.p = this.physics.add.sprite(d.start[0] * T, d.start[1] * T, 'hero', 0).setDepth(5); this.p.body.setSize(11, 25).setOffset(7, 3); this.p.body.setMaxVelocityY(420)
     this.p.setCollideWorldBounds(true); this.safe = { x: this.p.x, y: this.p.y }; this.ckpt = { ...this.safe }
     this.physics.add.collider(this.p, this.solids, () => { if (this.p.body.blocked.down && this.stun <= 0) this.markSafe() })
-    this.physics.add.collider(this.p, this.slabs); this.physics.add.collider(this.p, this.breaks)
+    this.physics.add.collider(this.p, this.slabs); this.physics.add.collider(this.p, this.breaks); this.physics.add.collider(this.p, planks); this.physics.add.collider(this.p, walls)
     this.shots = this.physics.add.group({ allowGravity: false })
     const pop = (a: unknown) => this.killShot(a as Spr)
     this.physics.add.collider(this.shots, this.solids, pop); this.physics.add.collider(this.shots, this.breaks, a => { audio.sfx.clink(); this.killShot((a as Spr).texture.key === 'vinyl' ? a as Spr : null) })
 
     // Set pieces
+    this.physics.add.collider(this.shots, walls, pop)
+    for (const k of d.scales ?? []) {
+      const pan = (x: number) => { const s = this.physics.add.sprite(x * T, k.y * T + 6, 'pan').setDepth(4); s.body.setSize(48, 8).setOffset(1, 2); this.platform(s); this.physics.add.collider(this.p, s); return s }
+      this.pans.push({ L: pan(k.left), R: pan(k.right), d: k, weight: 0, rest: 0 })
+    }
     for (const r of d.rivers) {
-      const col = this.add.tileSprite(0, 0, 40, 200, 'water').setOrigin(.5, 0).setDepth(2).setAlpha(.92)
-      this.add.tileSprite((r.x + r.w / 2) * T, r.water * T, r.w * T, (d.height - r.water) * T, 'water').setOrigin(.5, 0).setDepth(3).setAlpha(.85).setData('flow', 1).setName('river')
-      const head = this.physics.add.sprite((r.head[0] + 1.5) * T, r.head[1] * T + 8, 'river', 0).setDepth(4); head.body.setSize(48, 14).setOffset(1, 3); this.platform(head)
+      const col = this.add.tileSprite(0, 0, 40, 200, 'water').setOrigin(.5, 0).setDepth(2).setAlpha(.92).setVisible(!r.skin)
+      this.add.tileSprite((r.x + r.w / 2) * T, r.water * T, r.w * T, (d.height - r.water) * T, 'water').setOrigin(.5, 0).setDepth(3).setAlpha(.85).setData('flow', 1).setName('river').setVisible(!r.skin)
+      const head = this.physics.add.sprite((r.head[0] + 1.5) * T, r.head[1] * T + 8, r.skin ?? 'river', 0).setDepth(4); head.body.setSize(48, 14).setOffset(1, 3); this.platform(head)
       const rv: River = { d: r, head, col, st: 'rest', t: 0, line: 0 }; this.rivers.push(rv); this.physics.add.collider(this.p, head)
       this.talkers.push({ x: r.x * T - 20, y: 0, w: 90, text: () => r.lines[0] })
     }
@@ -82,19 +102,26 @@ export class StageScene extends Phaser.Scene {
     for (const o of d.props) {
       const im = this.add.image(o.x * T, o.y * T + 1, 'prop-' + o.kind).setOrigin(.5, 1).setDepth(.5)
       if (o.kind === 'lane') label(this, o.x * T + 1, o.y * T - 32, 'REMEDY\nLANE', 8, '#eef6ea').setAlign('center').setLineSpacing(2).setOrigin(.5).setDepth(.6)
+      if (o.label) label(this, o.x * T, o.y * T - (o.dy ?? 40), o.label, 8, '#ffe2a0').setAlign('center').setOrigin(.5, 0).setDepth(.6)
       if (o.kind === 'lamp') this.add.circle(o.x * T, o.y * T - 42, 26, 0xffd98a, .13).setDepth(.4)
       if (o.text) this.talkers.push({ x: o.x * T, y: o.y * T, w: Math.min(40, im.width / 2 + 16), h: im.height + 6, text: () => o.text! })
     }
     d.records.forEach((r, i) => this.pickups.push({ s: this.add.sprite(r.x * T, r.y * T, 'cover-' + r.cover).setDepth(4), kind: 'record', i, y: r.y * T }))
     d.hearts.forEach(([x, y], i) => this.pickups.push({ s: this.add.sprite(x * T, y * T, 'heart', 0).setDepth(4), kind: 'heart', i, y: y * T }))
-    this.pickups.push({ s: this.add.sprite(d.bass[0] * T, d.bass[1] * T, 'bass').setDepth(4), kind: 'bass', i: 0, y: d.bass[1] * T })
+    this.pickups.push({ s: this.add.sprite(d.bass[0] * T, d.bass[1] * T, d.skin.power).setDepth(4), kind: 'bass', i: 0, y: d.bass[1] * T })
 
     // Weather and debris
-    this.add.particles(0, 0, 'rain', { x: { min: -40, max: 520 }, y: -10, lifespan: 1400, speedY: { min: 230, max: 300 }, speedX: -46, alpha: { start: .4, end: .15 }, frequency: 45, quantity: 1 }).setScrollFactor(0).setDepth(-20)
+    if (d.skin.rain) this.add.particles(0, 0, 'rain', { x: { min: -40, max: 520 }, y: -10, lifespan: 1400, speedY: { min: 230, max: 300 }, speedX: -46, alpha: { start: .4, end: .15 }, frequency: 45, quantity: 1 }).setScrollFactor(0).setDepth(-20)
     this.bits = this.add.particles(0, 0, 'dot', { lifespan: 620, speed: { min: 40, max: 170 }, angle: { min: 200, max: 340 }, gravityY: 420, scale: { start: 1, end: .3 }, emitting: false }).setDepth(9)
     this.grid = this.add.graphics().setScrollFactor(0).setDepth(-30)
 
     this.buildHud()
+    // The grey world drains colour from the whole picture. Without WebGL the ghosts alone tell the worlds apart.
+    this.cameras.main.postFX?.clear()
+    if (d.power.kind === 'light' && this.game.renderer.type === Phaser.WEBGL) { this.tone = this.cameras.main.postFX.addColorMatrix(); this.tone.saturate(-.8) }
+    const pad = document.getElementById('pad'), btn = pad?.querySelector('[data-k=bass]'); if (btn) btn.textContent = d.power.button
+    pad?.classList.toggle('helper', this.helpers.length > 0)
+    this.setWorld(0, true)
     this.cameras.main.startFollow(this.p, true, .14, .1, -30, 26); this.cameras.main.setDeadzone(24, 40)
     this.cameras.main.fadeIn(500, 11, 18, 24)
     const t = label(this, 240, 92, d.title, 16, '#ffe2a0').setOrigin(.5).setScrollFactor(0).setDepth(40).setShadow(2, 2, '#0d1620', 0)
@@ -108,17 +135,18 @@ export class StageScene extends Phaser.Scene {
     for (const [sx, sy, sw] of this.d.solids) if (sy && Math.abs(sy * T - foot) < 3 && x > sx * T - 8 && x < (sx + sw) * T + 8) { this.safe = { x: Phaser.Math.Clamp(x, sx * T + 18, (sx + sw) * T - 18), y: sy * T - 16 }; return }
   }
   spawn(type: string, x: number, y: number, mirror?: string) {
-    const s = this.physics.add.sprite(x, y, mirror ? 'mirror' : type, 0).setDepth(4) as Spr
+    const s = this.physics.add.sprite(x, y, mirror ? this.d.skin.heavy : this.d.skin[type as 'walker' | 'gull' | 'quant'], 0).setDepth(4) as Spr
     if (type === 'walker') { s.setY(y - 14); s.body.setSize(16, 24).setOffset(5, 3); this.physics.add.collider(s, this.solids); this.physics.add.collider(s, this.breaks) }
     else { s.body.setAllowGravity(false); if (type === 'gull') s.body.setSize(20, 12).setOffset(5, 5); else { s.setY(y + 16); s.body.setSize(28, 28) } }
-    this.foes.push({ s, type, hp: type === 'walker' ? 2 : type === 'gull' ? 1 : 3, x0: x, y0: s.y, dir: -1, st: 'idle', t: Math.random() * 3, hurt: 0, mirror })
+    this.foes.push({ s, type, hp: type === 'walker' ? 2 : type === 'gull' ? 1 : 3, x0: x, y0: s.y, dir: -1, st: 'idle', t: Math.random() * 3, hurt: 0, blind: 0, mirror })
   }
 
   buildHud() {
     const fix = <G extends Phaser.GameObjects.Components.ScrollFactor & Phaser.GameObjects.Components.Depth>(o: G) => { o.setScrollFactor(0); o.setDepth(30); return o }
     for (let i = 0; i < MAXHP; i++) this.hud.push(fix(this.add.sprite(14 + i * 13, 13, 'heart', 0)))
     this.d.records.forEach((_, i) => this.hudRec.push(fix(this.add.sprite(384 + i * 20, 14, 'cover-none'))))
-    this.hudBass = fix(this.add.graphics()); this.hudIcon = fix(this.add.image(28, 31, 'bass')).setVisible(false)
+    this.hudBass = fix(this.add.graphics()); this.hudIcon = fix(this.add.image(28, 31, this.d.skin.power)).setVisible(false)
+    this.hudHelp = fix(label(this, 14, 44, this.helpers.length ? 'V: ' + this.helpers[0].assist : '', 8, '#7fd6c4')).setShadow(1, 1, '#0d1620', 0).setVisible(this.helpers.length > 0)
     this.bar = fix(this.add.graphics()); this.barName = fix(label(this, 240, 240, this.d.boss.name)).setOrigin(.5).setVisible(false).setShadow(1, 1, '#0d1620', 0)
     this.bubbleBox = this.add.graphics(); this.bubbleText = label(this, 0, 0, '', 8, '#10202a', 190); this.bubble = this.add.container(0, 0, [this.bubbleBox, this.bubbleText]).setDepth(20).setVisible(false)
     const bg = this.add.rectangle(0, 0, 480, 270, 0x0b1218, .75).setOrigin(0)
@@ -135,14 +163,14 @@ export class StageScene extends Phaser.Scene {
     // Must run before player(), which consumes the jump press.
     if (this.done && pressed('jump')) { this.scene.start('title'); return }
     const dt = Math.min(ms, 50) / 1000; if (!this.done) this.clock += dt
-    this.beat.update(dt); this.player(dt); this.updateRivers(dt); this.updateDice(dt); this.updateFoes(dt); this.updateHazards(dt); this.updateShots(); this.updateBoss(dt); this.touchThings(); this.scenery()
+    this.beat.update(dt); this.player(dt); this.updateRivers(dt); this.updateDice(dt); this.updateWorlds(dt); this.updateFoes(dt); this.updateHazards(dt); this.updateShots(); this.updateBoss(dt); this.touchThings(); this.scenery()
   }
 
   player(dt: number) {
     const p = this.p, b = p.body, ground = b.blocked.down || b.touching.down
     this.coyote = ground ? .1 : this.coyote - dt; this.buffer = pressed('jump') ? .12 : this.buffer - dt
     this.shotCd -= dt; this.bassCd -= dt; this.inv -= dt; this.stun -= dt; this.poseT -= dt
-    const wantThrow = pressed('throw') || !!held.throw, wantBass = pressed('bass')
+    const wantThrow = pressed('throw') || !!held.throw, wantBass = pressed('bass'), wantHelp = pressed('assist')
     if (this.busy) { b.setVelocityX(0); p.setFrame(ground ? 0 : 7); return }
     const dir = this.stun > 0 ? 0 : (held.right ? 1 : 0) - (held.left ? 1 : 0)
     if (this.stun <= 0) b.setVelocityX(Phaser.Math.Linear(b.velocity.x, dir * RUN, ground ? .32 : .2))
@@ -153,11 +181,12 @@ export class StageScene extends Phaser.Scene {
     // Only a real jump is cut short on release; bounces keep their full height.
     if (this.rising && !held.jump && b.velocity.y < -120) b.setVelocityY(b.velocity.y * .82)
     if (wantThrow && this.shotCd <= 0) this.throwDisc()
-    if (wantBass && this.hasBass && this.bassCd <= 0) this.playBass()
+    if (wantBass && this.hasBass && this.bassCd <= 0) this.d.power.kind === 'light' ? this.switchLight() : this.playBass()
+    if (wantHelp && this.helpers.length) this.callHelper()
     p.setFlipX(this.face < 0); b.setOffset(this.face < 0 ? 8 : 7, 3)
     p.setFrame(this.poseT > 0 ? this.pose : !ground ? (b.velocity.y < 0 ? 6 : 7) : Math.abs(b.velocity.x) > 24 && dir ? 2 + Math.floor(this.clock * 10) % 4 : Math.floor(this.clock * 1.8) % 2)
     p.setAlpha(this.inv > 0 && Math.floor(this.clock * 18) % 2 ? .35 : 1)
-    if (p.y > this.d.sea * T + 6 || this.rivers.some(r => p.x > r.d.x * T && p.x < (r.d.x + r.d.w) * T && b.bottom > r.d.water * T + 10)) this.fall()
+    if (p.y > this.d.sea * T + 6 || this.rivers.some(r => !r.d.skin && p.x > r.d.x * T && p.x < (r.d.x + r.d.w) * T && b.bottom > r.d.water * T + 10)) this.fall()
   }
   throwDisc() {
     this.shotCd = .27; this.pose = 8; this.poseT = .14; audio.sfx.throw()
@@ -205,11 +234,58 @@ export class StageScene extends Phaser.Scene {
       else if (bo.stun <= 0) this.pop(bo.s.x, bo.s.y - 66, 'ΚΡΑΤΑΕΙ ΡΥΘΜΟ', '#c9dcd8')
     }
   }
+  // ---- two worlds ----
+  setWorld(w: 0 | 1, quiet = false) {
+    this.world = w
+    for (const k of this.duo) { const on = k.w === w; k.s.setFrame(k.w * 2 + (on ? 0 : 1)).setAlpha(on ? 1 : .7); if (!on || !k.wall) (k.s.body as Phaser.Physics.Arcade.StaticBody).enable = on }
+    if (!quiet) audio.sfx.light(w === 1)
+  }
+  switchLight() {
+    this.bassCd = .28; this.pose = 9; this.poseT = .2; this.setWorld(this.world ? 0 : 1); const { x, y } = this.p
+    const r = this.add.circle(x, y, 10).setStrokeStyle(2, this.world ? 0xffd98a : 0xc3ccd1).setDepth(8); this.tweens.add({ targets: r, radius: 260, alpha: 0, duration: 420, ease: 'Cubic.out', onComplete: () => r.destroy() })
+    // The flash blinds whoever stands close.
+    for (const e of this.foes) if (e.type !== 'quant' && Phaser.Math.Distance.Between(x, y, e.s.x, e.s.y) < RING) this.blind(e, 1.4)
+    for (const q of this.rivers) if (q.st === 'rest' && Phaser.Math.Distance.Between(x, y, q.head.x, q.head.y) < 70) { q.st = 'go'; q.t = .3; q.head.setFrame(1); this.burst(q.head.x, q.head.y, 0xffd98a, 16) }
+  }
+  blind(e: Foe, t: number) { e.blind = t; e.s.setVelocity(0, 0); this.pop(e.s.x, e.s.y - 18, '?!', '#fff6d0') }
+  updateWorlds(dt: number) {
+    // A wall never closes on the player: it turns solid once they have stepped out of it.
+    const b = this.p.body
+    for (const k of this.duo) if (k.wall && k.w === this.world) { const w = k.s.body as Phaser.Physics.Arcade.StaticBody; if (!w.enable && !(b.right > w.left && b.left < w.right && b.bottom > w.top && b.top < w.bottom)) w.enable = true }
+    for (const g of this.gusts) {
+      g.o.tilePositionY += dt * (this.world ? 240 : 20); g.o.setAlpha(this.world ? .55 : .1)
+      if (this.world && !this.busy && b.center.x > g.x && b.center.x < g.x + g.w && b.bottom > g.y && b.top < g.y + g.h) { b.setVelocityY(Phaser.Math.Linear(b.velocity.y, -215, .13)); this.rising = false }
+    }
+    this.ropes.clear()
+    for (const k of this.pans) {
+      // Discs that reach the left rope slide down onto the pan.
+      for (const s of this.shots.getChildren().slice() as Spr[]) if (Math.abs(s.x - k.L.x) < 16 && s.y < k.L.y + 4 && s.y > k.L.y - 130 && Math.abs(this.p.x - k.L.x) > 30) { this.killShot(s); k.weight = Math.min(4, k.weight + 1); k.rest = 3.5; audio.sfx.clink() }
+      if ((k.rest -= dt) < 0) k.weight = Math.max(0, k.weight - dt * 1.2)
+      const goal = k.weight / 4 * k.d.range * T, y0 = k.d.y * T + 6
+      for (const [s, y] of [[k.L, y0 + goal], [k.R, y0 - goal]] as const) { const gap = y - s.y; s.body.setVelocity(0, Math.abs(gap) < 1 ? 0 : Phaser.Math.Clamp(gap * 5, -70, 70)) }
+      const top = (k.d.y - k.d.range - 3.4) * T, tilt = goal * .25, mx = (k.L.x + k.R.x) / 2
+      this.ropes.lineStyle(3, 0xd5a84a).lineBetween(k.L.x, top + tilt, mx, top).lineBetween(mx, top, k.R.x, top - tilt).lineStyle(1, 0x8a94a0)
+      for (const [s, t] of [[k.L, top + tilt], [k.R, top - tilt]] as const) this.ropes.lineBetween(s.x, t, s.x - 22, s.y).lineBetween(s.x, t, s.x + 22, s.y)
+      for (let i = 0; i < Math.round(k.weight); i++) this.ropes.fillStyle(0x15151c).fillRect(k.L.x - 6, k.L.y - 8 - i * 3, 12, 2)
+    }
+    for (const r of this.rivers) if (r.d.skin === 'lift') this.ropes.lineStyle(2, 0x6a6076).lineBetween(r.head.x - 20, -40, r.head.x - 20, r.head.y).lineBetween(r.head.x + 20, -40, r.head.x + 20, r.head.y)
+    if (this.tone) { const goal = this.world ? .15 : -.8; if (Math.abs(goal - this.toneNow) > .01) { this.toneNow = Phaser.Math.Linear(this.toneNow, goal, Math.min(1, dt * 9)); this.tone.reset(); this.tone.saturate(this.toneNow) } }
+  }
+
+  // ---- helpers from finished stages ----
+  callHelper() {
+    const h = this.helpers.shift()!, cam = this.cameras.main, seen = this.foes.filter(e => cam.worldView.contains(e.s.x, e.s.y))
+    this.hudHelp.setVisible(this.helpers.length > 0).setText(this.helpers.length ? 'V: ' + this.helpers[0].assist : ''); if (!this.helpers.length) document.getElementById('pad')?.classList.remove('helper')
+    const g = this.add.sprite(this.p.x - this.face * 26, this.p.y - 6, h.skin.npc, 0).setDepth(7).setAlpha(0).setFlipX(this.face < 0); this.tweens.add({ targets: g, alpha: 1, duration: 200, hold: 900, yoyo: true, onComplete: () => g.destroy() })
+    cam.flash(260, 255, 226, 160); this.pop(this.p.x, this.p.y - 34, h.assist, '#ffe2a0'); this.inv = 4; for (const o of this.hazards.slice()) this.dropHazard(o)
+    if (h.power.kind === 'light') { audio.sfx.light(true); for (const e of seen) this.blind(e, 6) }
+    else { audio.sfx.bass(); cam.shake(260, .008); for (const e of seen) { this.burst(e.s.x, e.s.y, 0xffd98a, 16); this.remove(e) } }
+  }
   /** Chance decides what a low note does to an agent of Order. */
   chaos(e: Foe) {
     const { x, y } = e.s, n = Phaser.Math.Between(0, 2)
     if (n === 0) { this.pop(x, y - 18, this.d.chaos[0], '#ffd98a'); this.burst(x, y, 0xffd98a, 16); this.remove(e); if (this.hp < MAXHP) this.dropHeart(x, y) }
-    else if (n === 1) { this.pop(x, y - 18, this.d.chaos[1], '#7fd6c4'); this.remove(e, true); const g = this.add.sprite(x, y, e.mirror ? 'mirror' : e.type, 0).setDepth(8); this.tweens.add({ targets: g, y: y - 320, x: x + Phaser.Math.Between(-80, 80), angle: 900, duration: 1100, ease: 'Quad.in', onComplete: () => g.destroy() }) }
+    else if (n === 1) { this.pop(x, y - 18, this.d.chaos[1], '#7fd6c4'); this.remove(e, true); const g = this.add.sprite(x, y, e.s.texture.key, 0).setDepth(8); this.tweens.add({ targets: g, y: y - 320, x: x + Phaser.Math.Between(-80, 80), angle: 900, duration: 1100, ease: 'Quad.in', onComplete: () => g.destroy() }) }
     else { this.pop(x, y - 18, this.d.chaos[2], '#e2653a'); this.remove(e, true); for (let i = 0; i < 7; i++) { const g = this.add.sprite(x, y, 'vinyl', 0).setDepth(8), a = i / 7 * 6.28; this.tweens.add({ targets: g, x: x + Math.cos(a) * 60, y: y + Math.sin(a) * 60, alpha: 0, angle: 400, duration: 600, onComplete: () => g.destroy() }) } }
   }
   dropHeart(x: number, y: number) { this.pickups.push({ s: this.add.sprite(x, y, 'heart', 0).setDepth(4), kind: 'heart', i: -1, y }) }
@@ -265,7 +341,7 @@ export class StageScene extends Phaser.Scene {
   // ---- enemies ----
   onStep(step: number, bar: number) {
     if (!this.p || this.paused) return
-    if (step === 0 || step === 3 || step === 5) for (const e of this.foes) if (e.type === 'walker' && e.s.body.blocked.down) {
+    if (step === 0 || step === 3 || step === 5) for (const e of this.foes) if (e.type === 'walker' && !(e.blind > 0) && e.s.body.blocked.down) {
       const ahead = e.s.x + e.dir * 18, foot = e.s.body.bottom + 6
       const floor = this.d.solids.some(([x, y, w, h]) => ahead > x * T && ahead < (x + w) * T && foot > y * T && foot < (y + h) * T)
       if (!floor || e.s.body.blocked.left || e.s.body.blocked.right || Math.abs(ahead - e.x0) > 76) e.dir *= -1
@@ -276,9 +352,10 @@ export class StageScene extends Phaser.Scene {
   updateFoes(dt: number) {
     const p = this.p
     for (const e of this.foes.slice()) {
-      const s = e.s; e.t -= dt; e.hurt -= dt; e.hurt > 0 ? s.setTintFill(0xffffff) : s.clearTint()
-      const near = Math.abs(s.x - p.x)
-      if (e.type === 'walker') { if (e.t <= 0 && s.body.blocked.down) s.setVelocityX(0); s.setFlipX(e.dir < 0) }
+      const s = e.s; e.t -= dt; e.hurt -= dt; e.hurt > 0 ? s.setTintFill(0xffffff) : e.blind > 0 ? s.setTint(0x9a9ac0) : s.clearTint()
+      e.blind -= dt; const near = Math.abs(s.x - p.x)
+      if (e.blind > 0 && e.type !== 'quant') s.setVelocityX(0)
+      else if (e.type === 'walker') { if (e.t <= 0 && s.body.blocked.down) s.setVelocityX(0); s.setFlipX(e.dir < 0) }
       else if (e.type === 'gull') {
         s.setFrame(Math.floor(this.clock * 7) % 2); s.setFlipX(e.dir < 0)
         if (e.st === 'dive') { s.setVelocity(e.dir * 125, Math.cos((1.5 - e.t) / 1.5 * Math.PI) * 135); if (e.t <= 0) { e.st = 'back'; e.t = 1.6 } }
@@ -297,7 +374,7 @@ export class StageScene extends Phaser.Scene {
       if (this.physics.overlap(s, this.shots, (_a, b) => this.killShot(b as Spr))) this.hitFoe(e)
       if (e.s.active && !this.busy && this.physics.overlap(p, s)) {
         if (e.type !== 'quant' && p.body.velocity.y > 40 && p.body.bottom < s.body.top + 13) { this.rising = false; this.p.setVelocityY(held.jump ? -320 : -220); this.hitFoe(e) }
-        else if (e.type !== 'quant' || e.st === 'fall') this.hurtPlayer(s.x)
+        else if (e.type !== 'quant' ? !(e.blind > 0) : e.st === 'fall') this.hurtPlayer(s.x)
       }
     }
   }
@@ -317,7 +394,7 @@ export class StageScene extends Phaser.Scene {
       this.pickups = this.pickups.filter(o => o !== k)
       if (k.kind === 'record') { this.got.add(k.i); this.hudRec[k.i].setTexture('cover-' + this.d.records[k.i].cover); audio.sfx.record(); this.burst(k.s.x, k.s.y, 0xffe2a0, 14); this.pop(k.s.x, k.s.y - 14, `${this.got.size}/${this.d.records.length}`, '#ffe2a0'); this.showRecord(k.i) }
       else if (k.kind === 'heart') { this.hp++; audio.sfx.heart() }
-      else { this.hasBass = true; this.hudIcon.setVisible(true); audio.sfx.bass(); this.pop(k.s.x, k.s.y - 20, 'ΤΟ ΜΠΑΣΟ!', '#7fd6c4') }
+      else { this.hasBass = true; this.hudIcon.setVisible(true); this.d.power.kind === 'light' ? audio.sfx.light(true) : audio.sfx.bass(); this.pop(k.s.x, k.s.y - 20, this.d.power.found, '#7fd6c4') }
       k.s.destroy()
     }
     this.flags.forEach((f, i) => { if (!f.on && p.x > f.s.x) { f.on = true; f.s.setFrame(1); const [x, y] = this.d.checkpoints[i]; this.ckpt = { x: x * T + 4, y: y * T - 16 }; if (this.hp < MAXHP) this.hp++; audio.sfx.check() } })
@@ -335,7 +412,7 @@ export class StageScene extends Phaser.Scene {
     }
     if (say) { const cam = this.cameras.main, hw = this.bubbleText.width / 2 + 10; this.bubble.setPosition(Math.round(Phaser.Math.Clamp(at.x, cam.scrollX + hw, cam.scrollX + 480 - hw)), Math.round(Math.max(at.y, cam.scrollY + this.bubbleText.height + 44))) }
     // Music follows the terrain.
-    const [c0, c1] = this.d.cave, m: audio.Mood = this.done || this.bossState === 'won' ? 'calm' : this.bossState === 'fight' ? (['boss1', 'boss2', 'boss3'] as const)[this.boss?.phase ?? 0] : p.x > c0 * T && p.x < c1 * T ? 'cave' : this.hasBass ? 'river' : 'shore'
+    const [c0, c1] = this.d.cave, light = this.d.power.kind === 'light', m: audio.Mood = this.done || this.bossState === 'won' ? 'calm' : light ? this.bossState === 'fight' ? (['act1', 'act2', 'act3'] as const)[this.boss?.phase ?? 0] : this.world ? 'dream' : 'grey' : this.bossState === 'fight' ? (['boss1', 'boss2', 'boss3'] as const)[this.boss?.phase ?? 0] : p.x > c0 * T && p.x < c1 * T ? 'cave' : this.hasBass ? 'river' : 'shore'
     if (m !== this.mood) { this.mood = m; audio.setMood(m) }
     if (this.bossState === 'none' && p.x > (this.d.boss.x0 + 5) * T) this.startBoss()
   }
@@ -346,6 +423,7 @@ export class StageScene extends Phaser.Scene {
     this.bossState = 'fight'; this.ckpt = { x: (x0 + 4) * T, y: floor * T - 16 }
     cam.stopFollow(); cam.pan((x0 + x1) / 2 * T, floor * T - 80, 500, 'Sine.easeInOut')
     this.gate = this.add.rectangle((x0 + .4) * T, (floor - 6) * T, 14, 12 * T, 0x5d7488).setStrokeStyle(1, 0x9db4c2).setDepth(3); this.physics.add.existing(this.gate, true); this.physics.add.collider(this.p, this.gate)
+    if (this.d.boss.kind === 'prompter') return this.startPrompter()
     const s = this.physics.add.sprite((x1 - 5) * T, floor * T - 260, 'boss', 0).setDepth(3) as Spr; s.body.setSize(50, 100).setOffset(15, 7); this.physics.add.collider(s, this.solids)
     const arm = this.add.image(s.x, s.y, 'arm').setOrigin(.5, .97).setDepth(3.5)
     this.boss = { s, arm, hp: 30, max: 30, phase: 0, stun: 0, guard: 1, air: true, hurt: 0, side: 1 }
@@ -354,9 +432,57 @@ export class StageScene extends Phaser.Scene {
   resetBoss() {
     const { x1, floor } = this.d.boss, b = this.boss!
     for (const h of this.hazards.slice()) this.dropHazard(h, true)
-    Object.assign(b, { hp: b.max, phase: 0, stun: 0, guard: 1.5, side: 1, air: true }); b.s.setFrame(0); b.s.body.reset((x1 - 5) * T, floor * T - 120)
+    Object.assign(b, { hp: b.max, phase: 0, stun: 0, guard: 1.5, side: 1, air: true }); b.s.setFrame(0); this.mask = 0; this.hits = this.swapT = this.flight = 0; this.fromX = (x1 - 5) * T; b.s.body.reset((x1 - 5) * T, floor * T - 120)
+  }
+  // The prompter wears one mask per world. Only the light that matches the mask makes the prompter solid.
+  startPrompter() {
+    const { x1, floor } = this.d.boss, s = this.physics.add.sprite((x1 - 5) * T, floor * T - 190, 'prompter', 0).setDepth(3) as Spr
+    s.body.setAllowGravity(false).setSize(46, 88).setOffset(19, 8); const arm = this.add.image(s.x, s.y, 'arm').setVisible(false)
+    this.boss = { s, arm, hp: 54, max: 54, phase: 0, stun: 0, guard: 1, air: true, hurt: 0, side: 1 }; this.swapT = 0; this.mask = 0; this.fromX = s.x
+    this.barName.setVisible(true)
+  }
+  mask: 0 | 1 = 0; hits = 0; fromX = 0; flight = 0
+  swapMask() {
+    const b = this.boss!; this.mask = this.mask ? 0 : 1; this.hits = 0; this.swapT = 0; b.s.setFrame(this.mask); audio.sfx.crack()
+    this.pop(b.s.x, b.s.y - 62, this.mask ? 'ΚΩΜΩΔΙΑ' : 'ΤΡΑΓΩΔΙΑ', this.mask ? '#ffd98a' : '#dfe4e8')
+  }
+  prompterStep(step: number, bar: number) {
+    const b = this.boss!, { x0, x1, floor } = this.d.boss; if (this.busy || b.air) return
+    if (step === 0 && bar % 4 === 3) { b.side *= -1; b.air = true; this.fromX = b.s.x; this.flight = 0; return }
+    if (step === 0 || b.phase === 2 && step === 6) {
+      const n = b.phase + 1, d = this.p.x < b.s.x ? -1 : 1; audio.sfx.throw()
+      for (let i = 0; i < n; i++) { const h = this.physics.add.sprite(b.s.x + d * 34, b.s.y - 4, 'page').setDepth(4) as Spr; h.body.setAllowGravity(false).setSize(11, 12); h.setVelocity(d * (118 + i * 14), -34 + i * 38); h.setAngularVelocity(d * 160); this.hazards.push({ s: h, kind: 'page', t: 4 }) }
+    }
+    if (b.phase >= 1 && step === 4 && bar % 2) {
+      const gx = Phaser.Math.Clamp(Math.floor(this.p.x / 32) * 32 + 16, (x0 + 2) * T, (x1 - 1) * T), q = this.physics.add.sprite(gx, (floor - 11) * T, this.d.skin.quant, 1).setDepth(4) as Spr
+      q.body.setAllowGravity(false).setSize(26, 28); this.hazards.push({ s: q, kind: 'quant', t: .7 }); audio.sfx.clink()
+    }
+  }
+  updatePrompter(dt: number) {
+    const b = this.boss!, s = b.s, { x0, x1, floor } = this.d.boss, rest = floor * T - 54, tx = b.side > 0 ? (x1 - 5) * T : (x0 + 5.5) * T
+    if (b.air) { this.flight = Math.min(1, this.flight + dt / 1.15); const k = (1 - Math.cos(this.flight * Math.PI)) / 2, far = Math.abs(tx - this.fromX) > 20; s.setPosition(this.fromX + (tx - this.fromX) * k, far ? rest - Math.sin(this.flight * Math.PI) * 100 : rest - 136 * (1 - k)); if (this.flight >= 1) { b.air = false; this.flight = 0 } }
+    else s.setPosition(tx, rest + Math.sin(this.clock * 2.4) * 5)
+    this.swapT += dt; if (this.swapT > 7 || this.hits >= 6) this.swapMask()
+    const solid = this.mask === this.world; s.setAlpha(solid ? 1 : .35 + Math.sin(this.clock * 9) * .08); s.setFlipX(this.p.x > s.x)
+    b.hurt > 0 ? s.setTintFill(0xffffff) : s.clearTint()
+    for (const x of [-26, 0, 26]) this.ropes.lineStyle(1, 0xd8cce0, solid ? .7 : .25).lineBetween(s.x + x * .5, -20, s.x + x, s.y - 30)
+    if (solid) this.physics.overlap(s, this.shots, (_a, o) => {
+      const shot = o as Spr; if (!shot.active) return
+      this.killShot(shot); b.hp--; this.hits++; b.hurt = .07; audio.sfx.hit(); this.nextAct()
+    })
+    if (b.hp <= 0) return this.win()
+    if (solid && this.physics.overlap(this.p, s)) this.hurtPlayer(s.x)
+    this.drawBar(solid)
+  }
+  nextAct() {
+    const b = this.boss!, ph = b.hp <= b.max / 3 ? 2 : b.hp <= b.max * 2 / 3 ? 1 : 0
+    if (ph > b.phase) { b.phase = ph; b.stun = Math.min(b.stun, .5); this.pop(b.s.x, b.s.y - 66, this.d.boss.acts[ph - 1], '#e2653a'); this.dropHeart((this.d.boss.x0 + 15) * T, this.d.boss.floor * T - 14) }
+  }
+  drawBar(open: boolean) {
+    const b = this.boss!, w = 240; this.bar.fillStyle(0x0d1620).fillRect(119, 249, w + 2, 9).fillStyle(0x3a4d5b).fillRect(120, 250, w, 7).fillStyle(open ? 0xffd98a : 0xe2653a).fillRect(120, 250, w * b.hp / b.max, 7).fillStyle(0x0d1620).fillRect(200, 250, 1, 7).fillRect(280, 250, 1, 7)
   }
   bossStep(step: number, bar: number) {
+    if (this.d.boss.kind === 'prompter') return this.prompterStep(step, bar)
     const b = this.boss!, { x0, x1, floor } = this.d.boss; if (b.stun > 0 || this.busy || b.air) return
     if (step === 0) {
       if (bar % 4 === 3) { b.side *= -1; const tx = b.side > 0 ? (x1 - 5) * T : (x0 + 5.5) * T; b.s.setVelocity((tx - b.s.x) / .9, -405); b.air = true; return }
@@ -377,6 +503,7 @@ export class StageScene extends Phaser.Scene {
     for (const h of this.hazards.slice()) {
       h.t -= dt
       if (h.kind === 'wave') { h.s.setFrame(Math.floor(this.clock * 12) % 2); if (h.t <= 0 || h.s.x < (x0 + 1) * T || h.s.x > (x1 + .5) * T) { this.dropHazard(h); continue } }
+      else if (h.kind === 'page') { if (h.t <= 0 || h.s.y > floor * T - 6 || h.s.x < (x0 + 1) * T || h.s.x > (x1 + .5) * T) { this.dropHazard(h); continue } }
       else { if (h.t <= 0) h.s.setVelocityY(300); else h.s.setAlpha(.5 + .5 * Math.sin(this.clock * 40)); if (h.s.y > floor * T - 16) { audio.sfx.boom(); this.dropHazard(h); continue } if (h.t > 0) continue; h.s.setAlpha(1) }
       if (this.physics.overlap(this.p, h.s)) this.hurtPlayer(h.s.x)
     }
@@ -384,6 +511,7 @@ export class StageScene extends Phaser.Scene {
   updateBoss(dt: number) {
     const b = this.boss; this.bar.clear(); if (!b || this.bossState !== 'fight') return
     const s = b.s, floor = this.d.boss.floor * T; b.guard -= dt; b.hurt -= dt
+    if (this.d.boss.kind === 'prompter') return this.updatePrompter(dt)
     if (b.air && s.body.blocked.down && s.body.velocity.y >= 0) { b.air = false; s.setVelocityX(0); this.stomp(s.x, floor) }
     if (b.stun > 0) { b.stun -= dt; if (b.stun <= 0) { b.guard = 2.2; s.setFrame(0) } }
     const swing = b.stun > 0 ? 58 + Math.sin(this.clock * 50) * 2 : Math.sin((this.beat.step + this.beat.acc / audio.EIGHTH) * Math.PI / 2) * (26 + b.phase * 7)
@@ -393,12 +521,11 @@ export class StageScene extends Phaser.Scene {
       const shot = o as Spr; if (!shot.active) return
       this.killShot(shot); if (b.stun <= 0) { audio.sfx.clink(); return }
       b.hp--; b.hurt = .07; audio.sfx.hit()
-      const ph = b.hp <= b.max / 3 ? 2 : b.hp <= b.max * 2 / 3 ? 1 : 0
-      if (ph > b.phase) { b.phase = ph; b.stun = Math.min(b.stun, .5); this.pop(s.x, s.y - 66, ph === 1 ? 'ΧΑΝΕΙ ΤΟ ΜΕΤΡΟ: 7/8' : 'ΚΑΝΕΝΑ ΜΕΤΡΟ', '#e2653a'); this.dropHeart((this.d.boss.x0 + 15) * T, floor - 14) }
+      this.nextAct()
     })
     if (b.hp <= 0) return this.win()
     if (b.stun <= 0 && this.physics.overlap(this.p, s)) this.hurtPlayer(s.x)
-    const w = 240; this.bar.fillStyle(0x0d1620).fillRect(119, 249, w + 2, 9).fillStyle(0x3a4d5b).fillRect(120, 250, w, 7).fillStyle(b.stun > 0 ? 0xffd98a : 0xe2653a).fillRect(120, 250, w * b.hp / b.max, 7).fillStyle(0x0d1620).fillRect(200, 250, 1, 7).fillRect(280, 250, 1, 7)
+    this.drawBar(b.stun > 0)
   }
   win() {
     const b = this.boss!, { x0, x1, floor } = this.d.boss
@@ -407,8 +534,8 @@ export class StageScene extends Phaser.Scene {
     b.s.body.enable = false; this.tweens.add({ targets: [b.s, b.arm], alpha: 0, angle: 24, y: '+=30', delay: 500, duration: 800, onComplete: () => { b.s.destroy(); b.arm.destroy(); this.boss = null } })
     this.time.delayedCall(1700, () => {
       this.busy = true; clearPresses(); this.p.setVelocityX(0); const nx = this.p.x > (x0 + x1) / 2 * T ? this.p.x - 70 : this.p.x + 70
-      this.npc = this.add.sprite(nx, floor * T - 20, 'bassist', 0).setDepth(4).setAlpha(0).setFlipX(nx > this.p.x); this.face = nx > this.p.x ? 1 : -1; this.p.setFlipX(this.face < 0)
-      this.tweens.add({ targets: this.npc, alpha: 1, duration: 500 }); audio.sfx.bass(); this.talk(0)
+      this.npc = this.add.sprite(nx, floor * T - 20, this.d.skin.npc, 0).setDepth(4).setAlpha(0).setFlipX(nx > this.p.x); this.face = nx > this.p.x ? 1 : -1; this.p.setFlipX(this.face < 0)
+      this.tweens.add({ targets: this.npc, alpha: 1, duration: 500 }); this.d.power.kind === 'light' ? (this.setWorld(1), 0) : audio.sfx.bass(); this.talk(0)
     })
   }
   talk(i: number) {
@@ -417,14 +544,14 @@ export class StageScene extends Phaser.Scene {
     this.time.delayedCall(4200, () => this.talk(i + 1))
   }
   finish() {
-    this.done = true; const add = (o: Phaser.GameObjects.Components.ScrollFactor & Phaser.GameObjects.Components.Depth) => { o.setScrollFactor(0); o.setDepth(50) }
+    this.done = true; saveStage(this.d.id, this.got); const add = (o: Phaser.GameObjects.Components.ScrollFactor & Phaser.GameObjects.Components.Depth) => { o.setScrollFactor(0); o.setDepth(50) }
     add(this.add.rectangle(0, 0, 480, 270, 0x0b1218, .88).setOrigin(0))
     add(label(this, 240, 18, 'Η ΠΙΣΤΑ ΤΕΛΕΙΩΣΕ', 16, '#ffe2a0').setOrigin(.5, 0))
     const m = Math.floor(this.clock / 60), s = String(Math.floor(this.clock % 60)).padStart(2, '0')
     add(label(this, 240, 46, `Χρόνος ${m}:${s}     Ήττες ${this.deaths}     Δίσκοι ${this.got.size}/${this.d.records.length}`).setOrigin(.5, 0))
     add(label(this, 240, 70, '5 δίσκοι που τον καθόρισαν', 8, '#7fd6c4').setOrigin(.5, 0))
     this.d.records.forEach((r, i) => { const ok = this.got.has(i), y = 98 + i * 23; add(this.add.sprite(52, y, ok ? 'cover-' + r.cover : 'cover-none')); add(label(this, 72, y - 4, ok ? r.real : '. . . . . . .', 8, ok ? '#f3e9d2' : '#5d7488')) })
-    add(label(this, 240, 218, this.got.size === this.d.records.length ? 'Ξεκλείδωσε ο βοηθός: ΜΠΑΣΟ ΤΟΥ ΑΤΛΑΝΤΙΚΟΥ' : 'Βρες και τους πέντε για να τον ξεκλειδώσεις.', 8, '#ffd98a').setOrigin(.5, 0))
+    add(label(this, 240, 218, this.got.size === this.d.records.length ? `Νέος βοηθός στις άλλες πίστες: ${this.d.assist}` : 'Βρες και τους πέντε για να γίνει βοηθός σου.', 8, '#ffd98a').setOrigin(.5, 0))
     add(label(this, 240, 244, 'ΑΛΜΑ για επιστροφή', 8, '#c9dcd8').setOrigin(.5, 0)); clearPresses()
   }
 
@@ -437,6 +564,6 @@ export class StageScene extends Phaser.Scene {
     this.hud.forEach((h, i) => h.setFrame(i < this.hp ? 0 : 1))
     this.hudBass.clear(); if (this.hasBass) { const k = Phaser.Math.Clamp(1 - this.bassCd / 1.1, 0, 1); this.hudBass.fillStyle(0x0d1620).fillRect(54, 28, 32, 5).fillStyle(k >= 1 ? 0x7fd6c4 : 0x5d7488).fillRect(55, 29, 30 * k, 3) }
     // Order draws its grid across the sky; it frays as the boss loses the metre.
-    this.grid.clear(); if (this.bossState === 'fight' && this.boss) { const a = [.3, .18, .08][this.boss.phase]; this.grid.lineStyle(1, 0xc9dcd8, a); const j = this.boss.phase * 5; for (let x = 0; x <= 480; x += 32) this.grid.lineBetween(x, 0, x + Math.sin(this.clock * 3 + x) * j, 270); for (let y = 0; y <= 270; y += 32) this.grid.lineBetween(0, y, 480, y + Math.sin(this.clock * 2 + y) * j) }
+    this.grid.clear(); if (this.bossState === 'fight' && this.boss && this.d.boss.kind === 'metronome') { const a = [.3, .18, .08][this.boss.phase]; this.grid.lineStyle(1, 0xc9dcd8, a); const j = this.boss.phase * 5; for (let x = 0; x <= 480; x += 32) this.grid.lineBetween(x, 0, x + Math.sin(this.clock * 3 + x) * j, 270); for (let y = 0; y <= 270; y += 32) this.grid.lineBetween(0, y, 480, y + Math.sin(this.clock * 2 + y) * j) }
   }
 }
