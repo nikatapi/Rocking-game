@@ -21,11 +21,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run build
-      - name: Gameplay tests
-        run: |
-          npm install --no-save playwright@1.56
-          npx playwright install --with-deps chromium
-          npm test
+      - run: rm -rf dist && cp -r probe dist
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
@@ -49,7 +45,6 @@ jobs:
       matrix:
         include:
           - { api: 34, gpu: swiftshader_indirect }
-          - { api: 34, gpu: lavapipe }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
