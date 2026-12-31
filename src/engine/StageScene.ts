@@ -53,7 +53,7 @@ export class StageScene extends Phaser.Scene {
   create(d: StageData) {
     console.info('rk:stage ' + d.id) // test/device.sh waits for this
     Object.assign(this, { d, foes: [], rivers: [], dice: [], hazards: [], flags: [], pickups: [], skies: [], toast: undefined, panel: undefined, panelNow: -1, talkers: [], hud: [], hudRec: [], layers: [], hp: MAXHP, got: new Set(), wantPause: false, world: 0, duo: [], gusts: [], pans: [], plates: [], kegs: [], leaves: [], pagesLeft: 2, windows: [], beams: [], keysDown: new Set(), keyNow: -1, doorT: 0, told: 0, hook: undefined, socks: [], near: -1, last: -1, lastT: 0, flung: false, kick: 0, encore: false, raven: undefined, hop: { t: -1, from: 0, to: 0 }, board: undefined, boardV: 0, loud: 0, souls: 0, trail: [], shades: [], ferry: undefined, ram: 0, dashT: 0, dashes: 1, heat: 0, lit: false, tunes: 0, spokes: [], tick: 0, slam: { st: 'track', n: 0 }, foldT: 0, ghosts: [], turn: 0, tone: undefined, toneNow: 0, swapT: 0, helpers: STAGES.filter(o => o.id !== d.id && complete(o)), hasBass: false, deaths: 0, clock: 0, boss: null, bossState: 'none', gate: undefined, paused: false, busy: false, done: false, npc: undefined, msg: undefined, inv: 0, bassCd: 0, shotCd: 0, stun: 0, face: 1, bubbleNow: '', mood: d.power.kind === 'light' ? 'grey' : d.power.kind === 'voice' ? 'melody' : d.power.kind === 'paste' ? 'data' : d.power.kind === 'fold' ? 'map' : d.power.kind === 'dash' ? 'plant' : d.power.kind === 'raft' ? 'tide' : d.power.kind === 'cable' ? 'gig' : 'shore' })
-    this.rules = undefined; this.run = RUN; this.boss = null
+    this.rules = undefined; this.up = 1; this.run = RUN; this.boss = null
     for (const k of this.textures.getTextureKeys()) if (k.startsWith('terrain-') && !k.startsWith(`terrain-${d.id}-`)) this.textures.remove(k) // One stage's ground at a time.
     if (d.mod) { ready(this, d); if (!this.textures.exists(d.skin.power)) d.mod.art(this); audio.addSongs(d.mod.songs); this.mood = Object.keys(d.mod.songs)[0] }
     clearPresses(); audio.setMood(this.mood); this.beat.reset()
@@ -208,8 +208,11 @@ export class StageScene extends Phaser.Scene {
     this.beat.update(dt); this.player(dt); this.updateRivers(dt); this.updateDice(dt); this.updateWorlds(dt); this.updateFoes(dt); this.updateHazards(dt); this.updateShots(); this.updateBoss(dt); this.touchThings(); this.scenery()
   }
 
+  /** 1, or -1 while the ceiling is the floor. */
+  up = 1
+  invert(up: number) { this.up = up; this.p.body.setGravityY(up < 0 ? -1800 : 0); this.p.setFlipY(up < 0); this.rising = false; this.coyote = 0 }
   player(dt: number) {
-    const p = this.p, b = p.body, ground = b.blocked.down || b.touching.down
+    const p = this.p, b = p.body, up = this.up, ground = up > 0 ? b.blocked.down || b.touching.down : b.blocked.up || b.touching.up
     this.coyote = ground ? .1 : this.coyote - dt; this.buffer = pressed('jump') ? .12 : this.buffer - dt
     this.shotCd -= dt; this.bassCd -= dt; this.inv -= dt; this.stun -= dt; this.poseT -= dt
     const wantThrow = pressed('throw') || !!held.throw, wantBass = pressed('bass'), wantHelp = pressed('assist')
@@ -224,17 +227,17 @@ export class StageScene extends Phaser.Scene {
     if (ride) b.setVelocityX(0); else if (this.stun <= 0) b.setVelocityX(Phaser.Math.Linear(b.velocity.x, dir * this.run, ground ? .32 : !this.flung ? .2 : dir * b.velocity.x < 0 ? .07 : Math.abs(b.velocity.x) > RUN || !dir ? .008 : .1))
     if (!dir && Math.abs(b.velocity.x) < 6) b.setVelocityX(0)
     if (dir) this.face = dir
-    if (this.buffer > 0 && this.coyote > 0) { b.setVelocityY(JUMP); if (ride) b.setVelocityX(this.boardV); this.buffer = this.coyote = 0; this.rising = true; audio.sfx.jump() }
-    if (b.velocity.y >= 0) this.rising = false
+    if (this.buffer > 0 && this.coyote > 0) { b.setVelocityY(JUMP * up); if (ride) b.setVelocityX(this.boardV); this.buffer = this.coyote = 0; this.rising = true; audio.sfx.jump() }
+    if (b.velocity.y * up >= 0) this.rising = false
     // Only a real jump is cut short on release; bounces keep their full height.
-    if (this.rising && !held.jump && b.velocity.y < -120) b.setVelocityY(b.velocity.y * .82)
+    if (this.rising && !held.jump && b.velocity.y * up < -120) b.setVelocityY(b.velocity.y * .82)
     if (wantThrow && this.shotCd <= 0) this.throwDisc()
     if (wantBass && this.hasBass && this.bassCd <= 0) this.rules ? this.rules.use() : this.d.power.kind === 'light' ? this.switchLight() : this.d.power.kind === 'voice' ? this.sing() : this.d.power.kind === 'paste' ? this.paste() : this.d.power.kind === 'fold' ? this.fold() : this.d.power.kind === 'dash' ? this.dash() : this.d.power.kind === 'raft' ? this.raft() : this.d.power.kind === 'cable' ? this.plug() : this.playBass()
     if (wantHelp && this.helpers.length) this.callHelper()
-    p.setFlipX(this.face < 0); b.setOffset(this.face < 0 ? 8 : 7, 3)
-    p.setFrame(this.poseT > 0 ? this.pose : !ground ? (b.velocity.y < 0 ? 6 : 7) : Math.abs(b.velocity.x) > 24 && dir ? 2 + Math.floor(this.clock * 10) % 4 : Math.floor(this.clock * 1.8) % 2)
+    p.setFlipX(this.face < 0); b.setOffset(this.face < 0 ? 8 : 7, up > 0 ? 3 : p.height - 28)
+    p.setFrame(this.poseT > 0 ? this.pose : !ground ? (b.velocity.y * up < 0 ? 6 : 7) : Math.abs(b.velocity.x) > 24 && dir ? 2 + Math.floor(this.clock * 10) % 4 : Math.floor(this.clock * 1.8) % 2)
     p.setAlpha(this.inv > 0 && Math.floor(this.clock * 18) % 2 ? .35 : 1)
-    if (this.d.swell && !ground && b.bottom > this.surface(p.x) + 14 || p.y > this.d.sea * T + 6 || this.rivers.some(r => !r.d.skin && p.x > r.d.x * T && p.x < (r.d.x + r.d.w) * T && b.bottom > r.d.water * T + 10)) this.fall()
+    if (this.d.swell && !ground && b.bottom > this.surface(p.x) + 14 || p.y > this.d.sea * T + 6 || p.y < -40 && up < 0 || this.rivers.some(r => !r.d.skin && p.x > r.d.x * T && p.x < (r.d.x + r.d.w) * T && b.bottom > r.d.water * T + 10)) this.fall()
   }
   throwDisc() {
     this.shotCd = .27; this.pose = 8; this.poseT = .14; audio.sfx.throw()
@@ -249,7 +252,7 @@ export class StageScene extends Phaser.Scene {
     if (this.hp <= 0) return this.die()
     if (this.riding()) return // Being knocked into the sea would cost a second heart.
     if (this.hook) return
-    this.stun = .22; this.p.setVelocity(this.p.x < from ? -150 : 150, -170)
+    this.stun = .22; this.p.setVelocity(this.p.x < from ? -150 : 150, -170 * this.up)
   }
   fall() {
     if (this.busy) return
