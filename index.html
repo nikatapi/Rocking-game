@@ -7,10 +7,11 @@ html,body{margin:0;height:100%;background:#0b1218;overflow:hidden;touch-action:n
 #game{position:fixed;inset:0}
 canvas{image-rendering:pixelated}
 #pad{display:none}
+/* The circles are images on square buttons: see-through round corners over the game turn the whole picture black in Android's emulator. */
 /* The page adds .touch once it knows fingers are in play; see input.ts. */
 html.touch #pad{display:block}
-html.touch #pad button{position:fixed;width:64px;height:64px;border-radius:50%;border:2px solid #ffffff55;background:#10202a99;color:#f3e9d2;font:8px 'Press Start 2P',monospace;padding:0;touch-action:none}
-html.touch #pad button.on{background:#e0a03099}
+html.touch #pad button{position:fixed;width:64px;height:64px;border:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='31' fill='%2310202a' fill-opacity='.6' stroke='%23fff' stroke-opacity='.33' stroke-width='2'/%3E%3C/svg%3E") center/100% 100% no-repeat;color:#f3e9d2;font:8px 'Press Start 2P',monospace;padding:0;touch-action:none}
+html.touch #pad button.on{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='31' fill='%23e0a030' fill-opacity='.6' stroke='%23fff' stroke-opacity='.33' stroke-width='2'/%3E%3C/svg%3E")}
 html.touch #pad [data-k=left]{left:max(12px,env(safe-area-inset-left));bottom:28px}
 html.touch #pad [data-k=right]{left:calc(max(12px,env(safe-area-inset-left)) + 76px);bottom:28px}
 html.touch #pad [data-k=jump]{right:max(12px,env(safe-area-inset-right));bottom:24px}
