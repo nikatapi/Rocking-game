@@ -128,7 +128,7 @@ class Seed implements Rules {
     if (!this.soft.body.enable && s.bossState === 'none' && p.x < 130 * T) { this.soft.body.enable = true; this.soft.setVisible(true) }
   }
   song() { return this.s.bossState === 'fight' ? 'dead' + ((this.s.boss?.phase ?? 0) + 1) : 'orchard' }
-  startBoss() { this.f = new Fight(this.s, 'mu-clock', 60, 54, 58); this.f.spr.body.reset(180 * T, 12 * T) }
+  startBoss() { this.f = new Fight(this.s, 'mu-clock', 84, 54, 58); this.f.spr.body.reset(180 * T, 12 * T) }
   resetBoss() { this.f!.again(); this.calm = 0; this.f!.spr.body.reset(180 * T, 12 * T) }
   bossStep(step: number, bar: number) {
     const f = this.f!, { s } = this, b = f.b, { x0, x1 } = s.d.boss; if (s.busy || f.wait > 0 || f.open > 0) return

@@ -15,8 +15,8 @@ await bot('moustakas', k => {
   walk(154.4)
   k.fight(b => {
     k.aim = false; const x = X(), bx = b.s.x / T, open = r.f.open > 0, w = s.hazards.find(h => h.kind === 'wave' && Math.abs(h.s.x - s.p.x) < 40), q = s.hazards.find(h => h.kind === 'quant' && Math.abs(h.s.x - s.p.x) < 24 && h.s.y < s.p.y)
-    k.fire = open; if (open) { k.stop(); return }
+    k.fire = open; if (open) { if (r.u > .95 && s.face !== Math.sign(bx - x)) k.steer(bx); else k.stop(); return }
     k.steer(q ? (q.s.x >= s.p.x ? x - 3 : x + 3) : Math.max(158, bx + r.dir * 1.2)); if (ground() && Math.abs(x - bx) < 1.9 && s.bassCd <= 0 && r.f.wait <= 0 && !(r.planted && foot() < 17)) k.tap()
-    else if (w && ground()) { set('jump', false); set('jump', true) }
+    else if (w && ground() && !(r.planted && r.u < 1)) { set('jump', false); set('jump', true) }
   })
 })
