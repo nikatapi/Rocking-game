@@ -39,13 +39,13 @@ async function walk() {
 // Every point on the map, stage or not, by arrow keys alone.
 async function everywhere() {
   const p = await open({ viewport: { width: 960, height: 540 } }); await p.keyboard.press('Space'); await at(p, 'hub'); await p.waitForTimeout(1300)
-  const missed = []; for (const i of [11, 10, 9, 8, 12, 13, 14, 15, 16, 14, 23, 17, 18, 19, 20, 21, 22]) if (!await step(p, i)) missed.push(i); ok('arrow keys reach every point ' + missed, !missed.length)
-  if (IDS.length < 23) { await step(p, 22); await p.keyboard.press('Enter'); await p.waitForTimeout(500); ok('an unbuilt stage stays shut', await at(p, 'hub') && await hub(p, '!s.leaving')) } await p.screenshot({ path: 'test/shots/hub-soon.png' }); await p.close()
+  const missed = []; for (const i of [11, 10, 9, 8, 12, 13, 14, 15, 16, 14, 24, 23, 24, 17, 18, 19, 20, 21, 22]) if (!await step(p, i)) missed.push(i); ok('arrow keys reach every point ' + missed, !missed.length)
+  if (IDS.length < 24) { await step(p, 22); await p.keyboard.press('Enter'); await p.waitForTimeout(500); ok('an unbuilt stage stays shut', await at(p, 'hub') && await hub(p, '!s.leaving')) } await p.screenshot({ path: 'test/shots/hub-soon.png' }); await p.close()
 }
 async function saved() {
   const save = all(3); save.karadimitris.records = [1, 3]; const p = await open({ viewport: { width: 960, height: 540 } }, save); await p.screenshot({ path: 'test/shots/hub-title2.png' }); await p.keyboard.press('Enter'); await at(p, 'hub'); await p.waitForTimeout(1400)
   ok('starts at the first unfinished point', await hub(p, 's.near === 3')); ok('rescued editors are back', await hub(p, 's.crew.length === 3')); await p.screenshot({ path: 'test/shots/hub-some.png' })
-  ok('the clock can be reached', await step(p, 23)); await p.waitForFunction(() => window.__rk.game.scene.getScene('hub').shelf.visible, null, { timeout: 8000 }).catch(() => {}); ok('the clock shows the records', await hub(p, 's.shelf.visible')); await p.screenshot({ path: 'test/shots/hub-clock.png' })
+  ok('the clock can be reached', await step(p, 24)); await p.waitForFunction(() => window.__rk.game.scene.getScene('hub').shelf.visible, null, { timeout: 8000 }).catch(() => {}); ok('the clock shows the records', await hub(p, 's.shelf.visible')); await p.screenshot({ path: 'test/shots/hub-clock.png' })
   ok('Back: map to title, then out', await p.evaluate(() => window.__rk.back() === 1)); await at(p, 'title'); ok('  nothing left', await p.evaluate(() => window.__rk.back() === 0))
   await p.evaluate(() => window.__rk.play(3)); await at(p, 'stage'); await p.waitForTimeout(300); await p.evaluate(() => { const s = window.__rk.game.scene.getScene('stage'); s.got = new Set([0, 2]); s.finish() }); await p.waitForTimeout(200); await p.keyboard.press('Space'); await at(p, 'hub'); await p.waitForTimeout(400)
   ok('a finished stage brings its editor back', await hub(p, 's.near === 3 && s.crew.length === 4')); await p.close()
@@ -65,5 +65,5 @@ async function pen() {
   ok('a mouse device starts without buttons', !await shown()); await p.touchscreen.tap(450, 200); ok('one touch brings them up', await at(p, 'hub') && await shown()); await p.waitForTimeout(800); await p.tap('[data-k=bass]'); ok('  and they work', await at(p, 'stage')); await p.close()
 }
 async function midnight() { const p = await open({ viewport: { width: 960, height: 540 } }, all(IDS.length)); await p.keyboard.press('Space'); await at(p, 'hub'); await p.waitForTimeout(3500); await p.screenshot({ path: 'test/shots/hub-midnight.png' }); ok('every card fits its box', await p.evaluate(() => { const s = window.__rk.game.scene.getScene('hub'); return [...Array(24).keys()].every(i => { s.describe(i); return Math.max(s.who.width, s.what.width, s.how.width) < 322 }) })); ok('everyone is back', await hub(p, 's.crew.length === ' + IDS.length)); await p.close() }
-{ const p = await open({}); IDS.push(...await p.evaluate(() => window.__rk.stages.map(d => d.id ?? d))); await p.close(); ok('every editor has a stage', IDS.length === 23) }
+{ const p = await open({}); IDS.push(...await p.evaluate(() => window.__rk.stages.map(d => d.id ?? d))); await p.close(); ok('every editor has a stage', IDS.length === 24) }
 await Promise.all([walk(), saved(), everywhere()]); await Promise.all([phone(), pen(), midnight()]); await b.close(); console.log(bad.length ? 'FAIL ' + bad.join('; ') : 'PASS'); process.exit(bad.length ? 1 : 0)

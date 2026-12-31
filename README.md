@@ -1,6 +1,6 @@
 # Rocking-game
 
-Side-scroller based on the Rocking.gr editorial team: 23 short stages, one per editor, each with its own power, enemies, boss and music. Every stage is defined in `src/stages/`, and quotes on posters and in endings are word for word from the editors' own texts on Rocking.gr.
+Side-scroller based on the Rocking.gr editorial team: 24 short stages, one per editor and one for the owner, each with its own power, enemies, boss and music. Every stage is defined in `src/stages/`, and quotes on posters and in endings are word for word from the editors' own texts on Rocking.gr.
 
 The title opens a map: a record on the newsroom desk whose label is the Rocking.gr "R!". The letters are the roads and every editor has a point. The dot of the "!" is a clock that nears midnight as editors come back.
 

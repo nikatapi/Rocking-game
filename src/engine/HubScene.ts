@@ -22,12 +22,14 @@ const SPOTS: [number, number, 'l' | 'r' | 'u' | 'd'][] = [
   [61, 104.5, 'l'], [62.4, 96.5, 'l'], [63.8, 88.5, 'l'], [65.2, 80.5, 'l'], [66.6, 72.5, 'l'], [68, 64.4, 'u'], [77, 64.2, 'u'], [86, 64.4, 'u'],
   [92.6, 70.5, 'r'], [91.6, 79.4, 'r'], [84.5, 87, 'r'], [75, 87.2, 'd'], [87, 95.5, 'r'], [89.8, 104, 'r'],
   [96, 113.5, 'd'], [82, 116, 'd'], [67.5, 117.5, 'd'], [113.6, 83.5, 'r'], [115, 76.3, 'r'], [116.4, 69.1, 'r'], [118, 62, 'r'], [110, 49.5, 'u'], [97.5, 51.5, 'u'],
+  // Whoever keeps the site running lives next to the clock.
+  [126, 102, 'd'],
 ]
 /** Editors without a stage yet. New stages push in at the front, so take a name out here when its stage goes into STAGES. */
 const SOON: string[] = []
 /** The dot of the "!" is the clock. */
 const CLOCK = SPOTS.length, NODES: Pt[] = [...SPOTS.map(([x, y]) => at(x, y)), at(111, 102.5)]
-const ROADS: [number, number][] = [...Array.from({ length: 10 }, (_, i) => [i, i + 1] as [number, number]), [10, 11], [11, 2], [10, 12], [12, 13], [13, 14], [14, 15], [15, 16], [16, 0], [14, CLOCK], [CLOCK, 17], [17, 18], [18, 19], [19, 20], [20, 21], [21, 22], [22, 7]]
+const ROADS: [number, number][] = [...Array.from({ length: 10 }, (_, i) => [i, i + 1] as [number, number]), [10, 11], [11, 2], [10, 12], [12, 13], [13, 14], [14, 15], [15, 16], [16, 0], [14, CLOCK], [CLOCK, 17], [17, 18], [18, 19], [19, 20], [20, 21], [21, 22], [22, 7], [CLOCK, 23]]
 const NEXT = NODES.map((_, i) => ROADS.flatMap(([a, b]) => a === i ? [b] : b === i ? [a] : []))
 
 function fill(p: Pen, pts: Pt[], c: string, dy = 0, tint?: (y: number) => string) {
