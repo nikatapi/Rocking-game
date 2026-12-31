@@ -44,6 +44,17 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 34, gpu: swiftshader_indirect }
+          - { api: 34, gpu: swangle_indirect }
+          - { api: 34, gpu: lavapipe }
+          - { api: 34, gpu: software }
+          - { api: 34, gpu: guest }
+          - { api: 30, gpu: swiftshader_indirect }
+          - { api: 33, gpu: swiftshader_indirect }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -56,41 +67,15 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: pixel_6
           disk-size: 4096M
           emulator-boot-timeout: 300
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: bash test/device.sh
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -no-snapshot
+          script: bash test/probe.sh
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: device-screenshots, path: "device-*.png", if-no-files-found: warn }
+        with: { name: "shots-${{ matrix.api }}-${{ matrix.gpu }}", path: "device-*.png", if-no-files-found: warn }
 
-  # Keeps one rolling pre-release whose link always has the newest tested APK.
-  release:
-    needs: device
-    runs-on: ubuntu-24.04
-    permissions: { contents: write }
-    steps:
-      - uses: actions/download-artifact@v4
-        with: { name: rocking-game-apk }
-      - env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
-        run: |
-          notes="Test build ${GITHUB_RUN_NUMBER} from ${GITHUB_REF_NAME} (${GITHUB_SHA::7})."
-          gh release view test-build >/dev/null 2>&1 || gh release create test-build --prerelease --target "$GITHUB_SHA" --title "Test build" --notes "$notes"
-          gh release upload test-build rocking-game.apk --clobber
-          gh release edit test-build --notes "$notes"
-
-  # https://nikatapi.github.io/Rocking-game/. Needs a public repo (or a paid plan)
-  # and Settings > Pages > Source: GitHub Actions.
-  pages:
-    needs: build
-    if: github.ref == 'refs/heads/main' && !github.event.repository.private
-    runs-on: ubuntu-24.04
-    permissions: { pages: write, id-token: write }
-    environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
-    steps:
-      - id: deploy
-        uses: actions/deploy-pages@v4

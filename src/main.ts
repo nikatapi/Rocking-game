@@ -72,3 +72,5 @@ const back = () => { if (game.scene.isActive('stage')) { press('pause'); release
 /** For the tests in test/: straight into stage n, skipping the newsroom. */
 const play = (n: number) => game.scene.getScenes(true)[0].scene.start('stage', STAGES[n])
 ;(window as any).__rk = { game, held, press, release, back, play, stages: STAGES }
+
+{ const c = document.createElement('canvas'), g = c.getContext('webgl'), q = new Uint8Array(4); if (g) { g.clearColor(1, 0, 0, 1); g.clear(g.COLOR_BUFFER_BIT); g.readPixels(1, 1, 1, 1, g.RGBA, g.UNSIGNED_BYTE, q); const e = g.getExtension('WEBGL_debug_renderer_info'); console.info(`rk:raw red reads ${[...q]} error ${g.getError()} on ${e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : '?'}`) } else console.info('rk:raw none'); console.info('rk:agent ' + navigator.userAgent.slice(-60)) }
