@@ -9,10 +9,6 @@ import { HubScene } from './engine/HubScene'
 import { STAGES, progress } from './stages'
 import { label, watchButtons } from './engine/ui'
 
-// The game paints several hundred small canvases. Kept on the graphics chip they can use up what an Android WebView allows, and then nothing is drawn at all, so they stay in ordinary memory.
-const getContext = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, type: string, options?: object) => RenderingContext | null
-HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, options?: object) { return getContext.call(this, type, type === '2d' ? { ...options, willReadFrequently: true } : options) } as typeof HTMLCanvasElement.prototype.getContext
-
 class Boot extends Phaser.Scene {
   constructor() { super('boot') }
   create() {

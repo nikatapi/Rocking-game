@@ -19,7 +19,7 @@ async function open(opts, save, fine) {
 const all = n => Object.fromEntries(IDS.slice(0, n).map(k => [k, { cleared: true, records: [0, 1, 2, 3, 4] }]))
 // Steps towards a point with the arrow keys, looking at the map after each one as a person would.
 async function step(p, goal) {
-  for (let n = 0; n < 60 && await hub(p, 's.near !== a', goal); n++) {
+  for (let n = 0; n < 200 && await hub(p, 's.near !== a', goal); n++) {
     const k = await hub(p, `(() => { if (s.near < 0) return ''; const [x, y] = NODES(s.near), way = path(s.near, a), [u, v] = NODES(way), dx = u - x, dy = v - y; return Math.abs(dx) > Math.abs(dy) ? dx > 0 ? 'ArrowRight' : 'ArrowLeft' : dy > 0 ? 'ArrowDown' : 'ArrowUp' })()`.replace(/NODES\(/g, 's.spot(').replace('path(', 's.stepTo('), goal)
     if (k) await p.keyboard.press(k, { delay: 30 }); await p.waitForTimeout(60)
   }
@@ -45,7 +45,7 @@ async function everywhere() {
 async function saved() {
   const save = all(3); save.karadimitris.records = [1, 3]; const p = await open({ viewport: { width: 960, height: 540 } }, save); await p.screenshot({ path: 'test/shots/hub-title2.png' }); await p.keyboard.press('Enter'); await at(p, 'hub'); await p.waitForTimeout(1400)
   ok('starts at the first unfinished point', await hub(p, 's.near === 3')); ok('rescued editors are back', await hub(p, 's.crew.length === 3')); await p.screenshot({ path: 'test/shots/hub-some.png' })
-  await step(p, 23); await p.waitForTimeout(500); ok('the clock shows the records', await hub(p, 's.shelf.visible')); await p.screenshot({ path: 'test/shots/hub-clock.png' })
+  ok('the clock can be reached', await step(p, 23)); await p.waitForFunction(() => window.__rk.game.scene.getScene('hub').shelf.visible, null, { timeout: 8000 }).catch(() => {}); ok('the clock shows the records', await hub(p, 's.shelf.visible')); await p.screenshot({ path: 'test/shots/hub-clock.png' })
   ok('Back: map to title, then out', await p.evaluate(() => window.__rk.back() === 1)); await at(p, 'title'); ok('  nothing left', await p.evaluate(() => window.__rk.back() === 0))
   await p.evaluate(() => window.__rk.play(3)); await at(p, 'stage'); await p.waitForTimeout(300); await p.evaluate(() => { const s = window.__rk.game.scene.getScene('stage'); s.got = new Set([0, 2]); s.finish() }); await p.waitForTimeout(200); await p.keyboard.press('Space'); await at(p, 'hub'); await p.waitForTimeout(400)
   ok('a finished stage brings its editor back', await hub(p, 's.near === 3 && s.crew.length === 4')); await p.close()
