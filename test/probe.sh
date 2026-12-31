@@ -26,5 +26,9 @@ print(f'picture at {sys.argv[1]}: {len(seen)} colours, brightness {total / max(1
 PY
 }
 adb logcat -c; (adb logcat > all.log &) ; adb shell settings put secure immersive_mode_confirmations confirmed; adb install -r rocking-game.apk; adb shell am start -W -n $pkg/.MainActivity
-for i in $(seq 0 22); do sleep 3; adb exec-out screencap -p > device-v$i.png; echo "at $(date +%T) $(grep -oE 'rk:variant [0-9] [a-z-]+' all.log | tail -1) $(grep -oE 'rk:title' all.log | wc -l) titles"; picture v$i; done
-grep -iE 'chromium' all.log | grep -v 'rk:' | cut -c1-260 | tail -12; exit 0
+adb shell am force-stop $pkg
+for i in $(seq 1 7); do for v in index soft old; do
+  adb shell am force-stop $pkg; sleep 1; n=$(grep -c rk:title all.log); adb shell am start -n $pkg/.MainActivity -e page $v >/dev/null
+  for k in $(seq 40); do [ "$(grep -c rk:title all.log)" -gt "$n" ] && break; sleep 1; done; sleep 4; echo "try $i $v"; picture $v
+done; done
+grep -oE 'rk:(canvases|gl)[^"]*' all.log | sort | uniq -c; grep -iE 'out of memory|GL_OUT|context lost|gralloc.*fail|allocat.*fail' all.log | cut -c1-220 | sort | uniq -c | sort -rn | head; exit 0
