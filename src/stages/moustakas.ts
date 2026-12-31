@@ -81,7 +81,7 @@ const mod: Mod = {
   help(s, seen) { audio.sfx.ok(); s.inv = 5; for (const e of seen) s.blind(e, 9); s.pop(s.p.x, s.p.y - 30, 'ΠΑΡΑΤΑΣΗ!', '#ffd87a') },
 }
 
-const H = 80, PANS = [50, 58] as const, GALE = [99, 127.5] as const, SOFT = [140, 144] as const
+const H = 80, PANS = [50.4, 57.4] as const, GALE = [99, 127.5] as const, SOFT = [140, 144] as const
 class Seed implements Rules {
   crown: Spr; trunk: Phaser.GameObjects.TileSprite; roots: Phaser.GameObjects.Graphics; u = 0; planted = false; base = 0; pan = -1; pans: Spr[]; tilt = 0; beam: Phaser.GameObjects.Graphics; soft: Spr; waves: Phaser.GameObjects.Sprite[] = []; next = 0; push = 0; f?: Fight; calm = 0; dir = -1; was = false
   constructor(public s: StageScene) {
@@ -90,6 +90,7 @@ class Seed implements Rules {
     this.trunk = s.add.tileSprite(-200, 0, 12, 8, 'mu-trunk').setOrigin(.5, 1).setDepth(1.8)
     this.crown = plat(s.physics.add.sprite(-200, 0, 'mu-crown').setDepth(2) as Spr); this.crown.body.setSize(48, 8).setOffset(4, 4)
     this.pans = PANS.map(x => { const k = plat(s.physics.add.sprite(x * T, 12 * T, 'mu-pan').setDepth(1.7) as Spr); k.body.setSize(66, 8).setOffset(1, 23); return k })
+    s.add.rectangle(136 * T, 21 * T, 12 * T, 4 * T, 0x2a1a18).setOrigin(0).setDepth(.9); for (let i = 0; i < 26; i++) s.add.rectangle((136 + hash(i, 2141) * 12) * T, (21 + hash(i, 2142) * 4) * T, 6, 3, 0x3a2622).setDepth(.91)
     this.soft = plat(s.physics.add.sprite(142 * T, 20 * T, 'mu-soft').setDepth(2.2) as Spr); this.soft.body.setSize(64, 30).setOffset(0, 0)
   }
   sound() { audio.sfx.paste() }
