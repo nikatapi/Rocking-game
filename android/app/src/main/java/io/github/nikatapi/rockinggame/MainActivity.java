@@ -22,6 +22,7 @@ public class MainActivity extends Activity {
         web.setLongClickable(false);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true); // Without this nothing is saved between visits.
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setTextZoom(100); // System font size must not resize the buttons' labels.
         WebView.setWebContentsDebuggingEnabled(true); // Test builds only.
