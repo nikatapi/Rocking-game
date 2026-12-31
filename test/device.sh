@@ -8,7 +8,7 @@ adb logcat -c
 adb shell am start -W -n $pkg/.MainActivity
 fail() { echo "::error::$1"; adb logcat -d | grep -E "rk:|chromium:|AndroidRuntime|ANR in|Input dispatching timed out|lowmemorykiller|am_kill|am_crash|Process $pkg|$pkg.*(died|crash|ANR)" | tail -40 || true; exit 1; }
 # The page logs rk:title, rk:hub and rk:stage; a slow emulator can take a while, or miss a tap.
-seen() { local i; for ((i = 0; i < $2; i++)); do adb logcat -d > log.txt; grep -q "rk:$1" log.txt && return 0; sleep 1; done; return 1; }
+seen() { local i; for ((i = 0; i < $2; i++)); do adb logcat -d > log.txt; grep -qE "rk:$1" log.txt && return 0; sleep 1; done; return 1; }
 seen title 90 || fail "Title screen never came up"
 sleep 3; adb exec-out screencap -p > device-1-title.png
 read -r a b < <(adb shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+' | tr x ' ')
@@ -25,28 +25,41 @@ got_it() {
   if [ -n "$box" ]; then set -- $box; echo "Pressing Got it at $(( ($1 + $3) / 2 )),$(( ($2 + $4) / 2 ))"; adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); else echo "Got it button not found, sending Enter"; adb shell input keyevent TAB; adb shell input keyevent ENTER; fi
   sleep 2
 }
-inset=$(adb shell dumpsys window displays | grep -oE 'DisplayCutout\{insets=Rect\([0-9]+' | head -1 | grep -oE '[0-9]+$' || echo 0)
-# First the newsroom, then the door the player is standing at: its button is 80dp from the right, 128dp from the bottom.
-entered=
-for n in 1 2 3; do got_it; adb shell input tap $((W / 2)) $((H / 2)); if seen hub 10; then entered=1; echo "Newsroom opened on tap $n"; break; fi; echo "Tap $n on the title did nothing:"; state; done
-[ -n "$entered" ] || fail "Tapping never opened the newsroom"
-sleep 2; adb exec-out screencap -p > device-1b-newsroom.png
+# How often the page has logged something, and waiting for that to exceed a number.
+count() { adb logcat -d > log.txt; grep -cE "rk:$1" log.txt || true; }
+more() { local i; for ((i = 0; i < $3; i++)); do [ "$(count "$1")" -gt "$2" ] && return 0; sleep 1; done; return 1; }
+# The page logs where its buttons are; the window itself may start beside a camera cutout.
+button() {
+  local x y f; read -r x y < <(adb logcat -d | grep -oE "rk:btn-$1 [0-9]+ [0-9]+" | tail -1 | cut -d' ' -f2-)
+  f=$(adb shell dumpsys window windows | grep -A40 "Window{.*$pkg" | grep -oE '[ m][fF]rame=\[[0-9]+,[0-9]+\]' | head -1 | grep -oE '[0-9]+,[0-9]+' || echo 0,0); f=${f:-0,0}
+  echo $(( x + ${f%,*} )) $(( y + ${f#*,} ))
+}
+newsroom() {
+  local n h; h=$(count hub)
+  for n in 1 2 3; do got_it; adb shell input tap $((W / 2)) $((H / 2)); if more hub "$h" 10; then echo "Newsroom opened on tap $n"; sleep 2; return 0; fi; echo "Tap $n on the title did nothing:"; state; done
+  return 1
+}
+newsroom || fail "Tapping never opened the newsroom"
+adb logcat -d | grep -oE 'rk:btn.*' | cut -d'"' -f1; adb shell dumpsys window windows | grep -A40 "Window{.*$pkg" | grep -iE 'frame=|cutout' | head -4 || true
+adb exec-out screencap -p > device-1b-newsroom.png
+# Holding the right arrow walks past at least one more door.
+read -r x y < <(button right); echo "Right arrow at $x,$y"
+adb shell input swipe $x $y $x $y 2500; seen 'near [1-9]' 5 || fail "The right arrow did not walk anywhere"
+# Back leads to the title, and from there the newsroom starts at the first door again.
+t=$(count title); adb shell input keyevent BACK; more title "$t" 10 || fail "Back did not return to the title"
+sleep 2; newsroom || fail "The newsroom did not open a second time"
+read -r x y < <(button bass); echo "Door button at $x,$y"
 started=
-for n in 1 2 3 4 5; do
-  got_it
-  # Every other try taps the door itself, in the middle of the screen.
-  if [ $((n % 2)) = 1 ]; then adb shell input tap $((W - $(dp 80))) $((H - $(dp 128))); else adb shell input tap $((W / 2)) $((H / 2)); fi
-  if seen stage 10; then started=1; echo "Stage started on tap $n"; break; fi
+for n in 1 2 3; do
+  got_it; adb shell input tap $x $y; if seen stage 10; then started=1; echo "The door button started the stage on tap $n"; break; fi
   echo "Tap $n did nothing:"; now=$(state); echo "$now"
   # A slow system app can put a "not responding" dialog over the game. Never hide one about the game itself.
   if ! grep mCurrentFocus <<<"$now" | grep -q "$pkg"; then echo "Another window is on top, closing it"; adb shell settings put global hide_error_dialogs 1; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; sleep 2; fi
 done
-[ -n "$started" ] || fail "Tapping never started the stage"
+[ -n "$started" ] || fail "The door button never started the stage"
 sleep 5
 adb exec-out screencap -p > device-2-start.png
-# Hold the right arrow near the left edge; the button is 64dp wide after a 76dp offset.
-x=$(( ${inset:-0} + $(dp 110) )); y=$(( H - $(dp 60) ))
-adb shell input swipe $x $y $x $y 2500; sleep 1
+read -r x y < <(button right); adb shell input swipe $x $y $x $y 2500; sleep 1
 adb exec-out screencap -p > device-3-ran.png
 adb shell input keyevent BACK; sleep 1; adb exec-out screencap -p > device-4-paused.png
 adb shell pidof $pkg || fail "App is no longer running"

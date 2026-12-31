@@ -54,6 +54,8 @@ export class HubScene extends Phaser.Scene {
     this.physics.world.setBounds(0, -100, W, 500); this.cameras.main.setBounds(0, 0, W, 270).setRoundPixels(true)
     const pad = document.getElementById('pad'), btn = pad?.querySelector('[data-k=bass]'); pad?.classList.remove('helper'); pad?.classList.add('hub'); if (btn) btn.textContent = 'ΜΠΕΣ'
 
+    // Where the buttons really are, in screen pixels, for test/device.sh.
+    for (const k of ['right', 'bass']) { const r = pad?.querySelector(`[data-k=${k}]`)?.getBoundingClientRect(), q = devicePixelRatio; if (r) console.info(`rk:btn-${k} ${Math.round((r.left + r.width / 2) * q)} ${Math.round((r.top + r.height / 2) * q)} view ${Math.round(innerWidth * q)}x${Math.round(innerHeight * q)}`) }
     this.lobby(save, cleared)
     STAGES.forEach((d, i) => this.bay(d, i, save[d.id]))
     this.add.image(LOBBY + n * BAY, 0, room(this, 'h-shut', SHUT, 9, p => {
@@ -135,7 +137,7 @@ export class HubScene extends Phaser.Scene {
     p.setFrame(!ground ? (b.velocity.y < 0 ? 6 : 7) : Math.abs(b.velocity.x) > 24 && dir ? 2 + Math.floor(this.clock * 11) % 4 : Math.floor(this.clock * 1.8) % 2)
 
     const at = STAGES.findIndex((_, i) => Math.abs(p.x - doorX(i)) < 34)
-    if (at !== this.near) { this.near = at; this.card.setVisible(at >= 0); if (at >= 0) this.describe(at) }
+    if (at !== this.near) { this.near = at; if (at >= 0) console.info('rk:near ' + at); this.card.setVisible(at >= 0); if (at >= 0) this.describe(at) }
     if (go && at >= 0) return this.enter(at)
     for (const f of this.fars) { f.far.tilePositionX += dt * 9; f.mid.tilePositionX += dt * 22 }
     this.crew.forEach((s, i) => { s.setFrame(Math.floor(this.clock * 2 + i * .5) % 2); if (Math.abs(p.x - s.x) > 6) s.setFlipX(p.x < s.x) })
