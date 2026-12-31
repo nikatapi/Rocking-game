@@ -27,8 +27,8 @@ PY
 }
 adb logcat -c; (adb logcat > all.log &) ; adb shell settings put secure immersive_mode_confirmations confirmed; adb install -r rocking-game.apk; adb shell am start -W -n $pkg/.MainActivity
 adb shell am force-stop $pkg
-for i in $(seq 1 2); do for v in index cd4 bc5 nopad oldpad noresize notouch layer; do
-  adb shell am force-stop $pkg; sleep 1; n=$(grep -c rk:title all.log); adb shell am start -n $pkg/.MainActivity -e page $v >/dev/null
-  for k in $(seq 40); do [ "$(grep -c rk:title all.log)" -gt "$n" ] && break; sleep 1; done; sleep 4; echo "try $i $v"; picture $v
+for i in $(seq 1 2); do for v in index delay hw opacity opaque plain sysfont notext flat; do
+  adb shell am force-stop $pkg; sleep 1; n=$(grep -c rk:title all.log); adb shell am start -n $pkg/.MainActivity -e page $([ $v = hw ] && echo "index -e hw 1" || echo $v) >/dev/null
+  for k in $(seq 40); do [ "$(grep -c rk:title all.log)" -gt "$n" ] && break; sleep 1; done; sleep 6; echo "try $i $v"; picture $v
 done; done
 grep -oE 'rk:(canvases|gl)[^"]*' all.log | sort | uniq -c; grep -iE 'out of memory|GL_OUT|context lost|gralloc.*fail|allocat.*fail' all.log | cut -c1-220 | sort | uniq -c | sort -rn | head; exit 0

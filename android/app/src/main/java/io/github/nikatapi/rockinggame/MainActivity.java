@@ -27,7 +27,7 @@ public class MainActivity extends Activity {
         s.setTextZoom(100); // System font size must not resize the buttons' labels.
         WebView.setWebContentsDebuggingEnabled(true); // Test builds only.
         setContentView(web);
-        String page = getIntent().getStringExtra("page"); web.loadUrl("file:///android_asset/" + (page == null ? "index" : page) + ".html");
+        if (getIntent().hasExtra("hw")) web.setLayerType(View.LAYER_TYPE_HARDWARE, null); String page = getIntent().getStringExtra("page"); web.loadUrl("file:///android_asset/" + (page == null ? "index" : page) + ".html");
     }
 
     @Override
