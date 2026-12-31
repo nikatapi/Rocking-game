@@ -21,11 +21,6 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run build
-      - name: Gameplay tests
-        run: |
-          npm install --no-save playwright@1.56
-          npx playwright install --with-deps chromium
-          npm test
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
@@ -38,6 +33,25 @@ jobs:
         if: github.ref == 'refs/heads/main' && !github.event.repository.private
         uses: actions/upload-pages-artifact@v3
         with: { path: dist }
+
+  # The gameplay tests, shared between machines.
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: { part: [1, 2, 3, 4, 5] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - name: Gameplay tests
+        run: |
+          npm install --no-save playwright@1.56
+          npx playwright install --with-deps chromium
+          npm test -- ${{ matrix.part }}/5
 
   # Installs the APK on a real Android image, starts it and plays a few seconds.
   device:
@@ -70,7 +84,7 @@ jobs:
 
   # Keeps one rolling pre-release whose link always has the newest tested APK.
   release:
-    needs: device
+    needs: [test, device]
     runs-on: ubuntu-24.04
     permissions: { contents: write }
     steps:
@@ -86,7 +100,7 @@ jobs:
   # https://nikatapi.github.io/Rocking-game/. Needs a public repo (or a paid plan)
   # and Settings > Pages > Source: GitHub Actions.
   pages:
-    needs: build
+    needs: [build, test]
     if: github.ref == 'refs/heads/main' && !github.event.repository.private
     runs-on: ubuntu-24.04
     permissions: { pages: write, id-token: write }

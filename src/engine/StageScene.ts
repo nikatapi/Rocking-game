@@ -1031,7 +1031,7 @@ export class StageScene extends Phaser.Scene {
   }
   talk(i: number) {
     this.msg?.destroy(); if (i >= this.d.ending.length) return this.finish()
-    this.msg = label(this, 240, 40, this.d.ending[i], 8, '#f3e9d2', 380).setOrigin(.5, 0).setScrollFactor(0).setDepth(35).setAlign('center').setShadow(1, 1, '#0d1620', 0)
+    this.msg = label(this, 240, 40, this.d.ending[i], 8, '#f3e9d2', 380).setOrigin(.5, 0).setScrollFactor(0).setDepth(35).setAlign('center').setStroke('#0d1620', 4)
     this.time.delayedCall(4200, () => this.talk(i + 1))
   }
   finish() {
