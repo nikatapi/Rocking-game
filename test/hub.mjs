@@ -6,7 +6,7 @@ import path from 'node:path'
 const require = createRequire(import.meta.url); let pw; try { pw = require('playwright') } catch { pw = createRequire('/opt/')('playwright') }
 mkdirSync('test/shots', { recursive: true })
 const b = await pw.chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }), bad = [], url = pathToFileURL(path.resolve('dist/index.html')).href
-const ok = (n, v) => { console.log(n, !!v); if (!v) bad.push(n) }, IDS = ['kalamoutsos', 'karadimitris', 'lettas', 'marinis', 'orfanoudakis', 'antoniadis', 'tatsi', 'kourelis']
+const ok = (n, v) => { console.log(n, !!v); if (!v) bad.push(n) }, IDS = ['kalamoutsos', 'karadimitris', 'lettas', 'marinis', 'orfanoudakis', 'antoniadis', 'tatsi', 'kourelis', 'pzarkadoulas', 'karagiannaki', 'zamparas']
 const at = (p, scene) => p.waitForFunction(k => window.__rk.game.scene.isActive(k), scene, { timeout: 15000 }).then(() => true, () => false)
 const hub = (p, f, a) => p.evaluate(([f, a]) => new Function('s', 'a', 'return ' + f)(window.__rk.game.scene.getScene('hub'), a), [f, a])
 const stage = p => p.evaluate(() => window.__rk.game.scene.getScene('stage').d.id)

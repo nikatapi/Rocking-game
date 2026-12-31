@@ -55,6 +55,14 @@ const game = new Phaser.Game({
   scene: [Boot, Title, HubScene, StageScene],
 })
 bindInput(audio.unlock); watchButtons('right', 'up', 'bass')
+// For the Android check: what draws the game, whether it was ever cut off, and whether the picture has anything in it.
+game.canvas?.addEventListener('webglcontextlost', () => console.info('rk:gl lost')); game.canvas?.addEventListener('webglcontextrestored', () => console.info('rk:gl restored'))
+let told = ''
+setInterval(() => {
+  const r = game.renderer as Phaser.Renderer.WebGL.WebGLRenderer, gl = r?.gl, now = (['title', 'hub', 'stage'].find(k => game.scene.isActive(k)) ?? ''); if (!now || now === told) return; told = now
+  const say = (c: string) => console.info(`rk:draw ${now} ${r.type === Phaser.WEBGL ? 'webgl' : 'canvas'} units ${r.maxTextures ?? 0} fps ${Math.round(game.loop.actualFps)} error ${gl ? gl.getError() : 0} lost ${gl ? gl.isContextLost() : false} pixels ${c}`)
+  const got: string[] = [], at = [[240, 60], [100, 200], [380, 135]], next = () => { const q = at[got.length]; q ? r.snapshotPixel(q[0], q[1], c => { got.push((c as Phaser.Display.Color).rgba); setTimeout(next, 60) }) : say(got.join(' ')) }; setTimeout(next, 1500)
+}, 1000)
 addEventListener('visibilitychange', () => {
   audio.background(document.hidden)
   if (document.hidden && game.scene.isActive('stage')) (game.scene.getScene('stage') as StageScene).wantPause = true

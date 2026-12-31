@@ -12,10 +12,35 @@ fail() { echo "::error::$1"; adb logcat -d | grep -E "rk:|chromium:|AndroidRunti
 # The page logs rk:title, rk:hub and rk:stage; a slow emulator can take a while, or miss a tap.
 seen() { local i; for ((i = 0; i < $2; i++)); do adb logcat -d > log.txt; grep -qE "rk:$1" log.txt && return 0; sleep 1; done; return 1; }
 seen title 90 || fail "Title screen never came up"
-sleep 3; adb exec-out screencap -p > device-1-title.png
+sleep 3; adb exec-out screencap -p > device-1-title.png; look title
 read -r a b < <(adb shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+' | tr x ' ')
 W=$(( a > b ? a : b )); H=$(( a > b ? b : a )); d=$(adb shell wm density | tail -1 | grep -oE '[0-9]+'); dp() { echo $(( $1 * d / 160 )); }
 # What is on top, which way up, and whether the title is still drawing (its prompt blinks).
+# How much is drawn in the middle of the screen, away from the buttons: distinct colours and mean brightness.
+look() { adb exec-out screencap -p > look.png; python3 - "$1" <<'PY' || true
+import sys, zlib, struct
+d = open('look.png', 'rb').read(); i = 8; z = b''; w = h = 0
+while i < len(d):
+    n = struct.unpack('>I', d[i:i+4])[0]; t = d[i+4:i+8]
+    if t == b'IHDR': w, h = struct.unpack('>II', d[i+8:i+16])
+    if t == b'IDAT': z += d[i+8:i+8+n]
+    i += 12 + n
+r = zlib.decompress(z); s = w * 4 + 1; prev = bytearray(s - 1); seen = set(); total = n = 0
+for y in range(h):
+    f = r[y*s]; c = bytearray(r[y*s+1:(y+1)*s])
+    for x in range(len(c)):
+        a = c[x-4] if x >= 4 else 0; b = prev[x]; e = prev[x-4] if x >= 4 else 0
+        if f == 1: c[x] = (c[x] + a) & 255
+        elif f == 2: c[x] = (c[x] + b) & 255
+        elif f == 3: c[x] = (c[x] + (a + b) // 2) & 255
+        elif f == 4: p = a + b - e; pa, pb, pc = abs(p-a), abs(p-b), abs(p-e); c[x] = (c[x] + (a if pa <= pb and pa <= pc else b if pb <= pc else e)) & 255
+    prev = c
+    if y > h * .2 and y % 24 == 0:
+        for x in range(int(w * .3), int(w * .7), 24): q = tuple(c[x*4:x*4+3]); seen.add(q); total += sum(q) / 3; n += 1
+    if y > h * .6: break
+print(f'picture at {sys.argv[1]}: {len(seen)} colours, brightness {total / max(1, n):.0f}')
+PY
+}
 state() {
   adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | sort -u || true; adb shell dumpsys window displays | grep -oE 'cur=[0-9]+x[0-9]+' | head -1 || true
   adb exec-out screencap -p > s1.png; sleep 0.4; adb exec-out screencap -p > s2.png; if cmp -s s1.png s2.png; then echo "screen: frozen"; else echo "screen: animating"; fi
@@ -49,7 +74,7 @@ newsroom() {
 }
 newsroom || fail "Tapping never opened the newsroom"
 adb logcat -d | grep -oE 'rk:btn.*' | cut -d'"' -f1; adb shell dumpsys window windows | grep -A40 "Window{.*$pkg" | grep -iE 'frame=|cutout' | head -4 || true
-adb exec-out screencap -p > device-1b-newsroom.png
+adb exec-out screencap -p > device-1b-newsroom.png; look map
 # Holding the up arrow walks along the map to at least one more point.
 hold up 'near [1-9]' || fail "The up arrow did not walk anywhere"
 # Back leads to the title, and from there the map starts at the first point again.
@@ -66,12 +91,12 @@ done
 [ -n "$started" ] || fail "The door button never started the stage"
 # The stage logs its name before it loads, which takes the emulator's software renderer many seconds.
 seen playing 60 || { state; fail "The stage never started running"; }
-sleep 1; adb exec-out screencap -p > device-2-start.png
+sleep 1; adb exec-out screencap -p > device-2-start.png; look stage
 hold right ran || fail "The right arrow did not move the player in the stage"
-adb logcat -d | grep -E 'rk:(stage|playing|ran)' | cut -c1-90; sleep 1
+adb logcat -d | grep -E 'rk:(stage|playing|ran|draw|gl)' | cut -c1-330; sleep 1
 # The page says the player ran; the picture has to follow. The emulator's software renderer can lag, so give it time.
 moved=; for n in $(seq 12); do adb exec-out screencap -p > device-3-ran.png; if ! cmp -s device-2-start.png device-3-ran.png; then moved=1; echo "The picture moved on look $n"; break; fi; sleep 1; done
-if [ -z "$moved" ]; then state; echo "PICTURE-START"; base64 -w 0 device-3-ran.png; echo; echo "PICTURE-END"; fail "The game runs but the picture stays the same"; fi
+if [ -z "$moved" ]; then state; look "the end"; adb logcat -d | grep -iE "rk:(draw|gl)|webgl|GpuChannel|CommandBuffer|OpenGLRenderer|EGL_|GL error|context.?lost" | tail -20 | cut -c1-260; echo "PICTURE-START"; base64 -w 0 device-3-ran.png; echo; echo "PICTURE-END"; fail "The game runs but the picture stays the same"; fi
 adb shell input keyevent BACK; sleep 1; adb exec-out screencap -p > device-4-paused.png
 adb shell pidof $pkg || fail "App is no longer running"
 adb logcat -d > log.txt
