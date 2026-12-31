@@ -1,9 +1,9 @@
-export type Key = 'left' | 'right' | 'jump' | 'throw' | 'bass' | 'assist' | 'pause' | 'mute'
+export type Key = 'left' | 'right' | 'jump' | 'throw' | 'bass' | 'assist' | 'pause' | 'mute' | 'enter'
 const map: Record<string, Key> = {
   ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
   Space: 'jump', KeyZ: 'jump', ArrowUp: 'jump', KeyW: 'jump',
   KeyX: 'throw', KeyJ: 'throw', KeyC: 'bass', KeyK: 'bass', KeyV: 'assist', KeyL: 'assist',
-  Escape: 'pause', KeyP: 'pause', KeyM: 'mute',
+  Escape: 'pause', KeyP: 'pause', KeyM: 'mute', Enter: 'enter',
 }
 export const held: Partial<Record<Key, boolean>> = {}
 const queue = new Set<Key>()
@@ -18,7 +18,7 @@ export function bindInput(onGesture: () => void) {
   addEventListener('keydown', e => {
     onGesture()
     const k = map[e.code]; if (!k || e.ctrlKey || e.metaKey) return
-    e.preventDefault(); if (!e.repeat) press(k)
+    e.preventDefault(); if (!e.repeat) { press(k); if (e.code === 'ArrowUp' || e.code === 'KeyW') { release('enter'); press('enter'); release('enter') } }
   })
   addEventListener('keyup', e => { const k = map[e.code]; if (k) release(k) })
   addEventListener('blur', releaseAll)

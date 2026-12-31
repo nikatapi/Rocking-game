@@ -8,9 +8,8 @@ const one = async n => {
   const page = await b.newPage(), errors = []; page.on('pageerror', e => errors.push(e.message))
   await page.addInitScript(seed => { let a = seed; Math.random = () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296 } }, 77 + n * 991)
   await page.goto(pathToFileURL(path.resolve('dist/index.html')).href); await page.waitForFunction(() => window.__rk?.game.scene.isActive('title'))
-  await page.keyboard.press('ArrowRight'); await page.waitForTimeout(150)
   const out = await page.evaluate(() => {
-    const { game, press, release, held } = window.__rk, T = 16; game.scene.getScene('title').go(); game.loop.stop(); let now = performance.now(), frames = 0
+    const { game, press, release, held } = window.__rk, T = 16; window.__rk.play(1); game.loop.stop(); let now = performance.now(), frames = 0
     const s = game.scene.getScene('stage'), log = []
     const raw = () => { frames++; now += 1000 / 60; game.loop.now = now; for (const e of ['prestep', 'step']) game.events.emit(e, now, 1000 / 60); game.scene.update(now, 1000 / 60); game.events.emit('poststep', now, 1000 / 60) }
     const set = (k, on) => on ? (held[k] || press(k)) : release(k)

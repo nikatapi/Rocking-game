@@ -15,7 +15,7 @@ async function run(n) {
   await page.goto(pathToFileURL(path.resolve('dist/index.html')).href)
   await page.waitForFunction(() => window.__rk?.game.scene.isActive('title'))
   if (n === 0) { await page.waitForTimeout(400); await page.screenshot({ path: `${shots}/00-title.png` }) }
-  await page.evaluate(() => { const { game } = window.__rk; game.scene.getScene('title').go(); game.loop.stop(); window.now = performance.now() })
+  await page.evaluate(() => { const { game } = window.__rk; window.__rk.play(0); game.loop.stop(); window.now = performance.now() })
   const step = (frames) => page.evaluate((frames) => {
     const { game, held, press, release } = window.__rk, s = game.scene.getScene('stage'), T = 16
     const set = (k, on) => on ? (held[k] || press(k)) : release(k)

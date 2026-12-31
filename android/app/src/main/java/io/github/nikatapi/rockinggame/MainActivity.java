@@ -41,10 +41,10 @@ public class MainActivity extends Activity {
     @Override protected void onResume() { super.onResume(); web.onResume(); }
     @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
 
-    /** Back pauses or resumes a stage, and leaves the app from the title screen. */
+    /** Back pauses or resumes a stage, goes from the newsroom to the title, and leaves the app from there. */
     @Override
     public void onBackPressed() {
-        web.evaluateJavascript("(()=>{const r=window.__rk;if(!r||!r.game.scene.isActive('stage'))return 0;r.press('pause');r.release('pause');return 1})()",
+        web.evaluateJavascript("window.__rk?window.__rk.back():0",
                 v -> { if (!"1".equals(v)) finish(); });
     }
 }

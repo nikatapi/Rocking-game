@@ -6,7 +6,7 @@ const INK = '#0d1620'
 export const T = 16
 export const hash = (a: number, b = 0) => { let h = (a * 374761393 + b * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296 }
 
-class Pen {
+export class Pen {
   cv = document.createElement('canvas'); g: CanvasRenderingContext2D
   constructor(public w: number, public h: number) { this.cv.width = w; this.cv.height = h; this.g = this.cv.getContext('2d', { willReadFrequently: true })! }
   r(x: number, y: number, w: number, h: number, c: string) { this.g.fillStyle = c; this.g.fillRect(Math.round(x), Math.round(y), w, h); return this }

@@ -7,7 +7,7 @@ const b = await pw.chromium.launch({ args: ['--autoplay-policy=no-user-gesture-r
 async function one(i) {
   const p = await b.newPage(), errors = []; p.on('pageerror', e => errors.push(e.message))
   await p.goto(pathToFileURL(path.resolve('dist/index.html')).href); await p.waitForFunction(() => window.__rk?.game.scene.isActive('title'))
-  await p.keyboard.press('Space'); await p.waitForTimeout(700)
+  await p.evaluate(() => window.__rk.play(0)); await p.waitForTimeout(700)
   await p.evaluate(() => { const s = window.__rk.game.scene.getScene('stage'); s.p.body.reset(252 * 16, 17 * 16); s.inv = 99 })
   await p.waitForFunction(() => { const s = window.__rk.game.scene.getScene('stage'); return s.boss && !s.boss.air })
   await p.evaluate(() => { window.__rk.game.scene.getScene('stage').boss.phase = 2 })

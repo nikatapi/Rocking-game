@@ -3,9 +3,9 @@ export const EIGHTH = 0.215
 let ctx: AudioContext | null = null, master: GainNode, musicBus: GainNode, fxBus: GainNode, noise: AudioBuffer
 let drive: WaveShaperNode, droneGain: GainNode, seaGain: GainNode
 export let muted = false
-export type Mood = 'title' | 'shore' | 'river' | 'cave' | 'boss1' | 'boss2' | 'boss3' | 'calm' | 'grey' | 'dream' | 'act1' | 'act2' | 'act3' | 'melody' | 'mirror' | 'tune1' | 'tune2' | 'tune3' | 'data' | 'server' | 'algo1' | 'algo2' | 'algo3' | 'map' | 'under' | 'carto1' | 'carto2' | 'carto3' | 'plant' | 'disco' | 'shift1' | 'shift2' | 'shift3'
+export type Mood = 'title' | 'hub' | 'shore' | 'river' | 'cave' | 'boss1' | 'boss2' | 'boss3' | 'calm' | 'grey' | 'dream' | 'act1' | 'act2' | 'act3' | 'melody' | 'mirror' | 'tune1' | 'tune2' | 'tune3' | 'data' | 'server' | 'algo1' | 'algo2' | 'algo3' | 'map' | 'under' | 'carto1' | 'carto2' | 'carto3' | 'plant' | 'disco' | 'shift1' | 'shift2' | 'shift3'
 /** Eighths per bar. A list means a new random length each bar. */
-const BAR: Record<Mood, number | number[]> = { title: 7, shore: 7, river: 7, cave: 7, calm: 7, boss1: 8, boss2: 7, boss3: [5, 7, 9], grey: 10, dream: 10, act1: 7, act2: 9, act3: 10, melody: 12, mirror: 12, tune1: 12, tune2: 12, tune3: 12, data: 8, server: 8, algo1: 8, algo2: 8, algo3: [6, 8, 10], map: 10, under: 10, carto1: 10, carto2: 7, carto3: [7, 10, 5], plant: 8, disco: 8, shift1: 8, shift2: 8, shift3: 8 }
+const BAR: Record<Mood, number | number[]> = { title: 7, hub: 8, shore: 7, river: 7, cave: 7, calm: 7, boss1: 8, boss2: 7, boss3: [5, 7, 9], grey: 10, dream: 10, act1: 7, act2: 9, act3: 10, melody: 12, mirror: 12, tune1: 12, tune2: 12, tune3: 12, data: 8, server: 8, algo1: 8, algo2: 8, algo3: [6, 8, 10], map: 10, under: 10, carto1: 10, carto2: 7, carto3: [7, 10, 5], plant: 8, disco: 8, shift1: 8, shift2: 8, shift3: 8 }
 let mood: Mood = 'title'
 const f = (m: number) => 440 * 2 ** ((m - 69) / 12)
 
@@ -46,7 +46,7 @@ export function background(hidden: boolean) { if (ctx) void (hidden ? ctx.suspen
 export function toggleMute() { muted = !muted; if (ctx) master.gain.setTargetAtTime(muted ? 0 : 0.8, ctx.currentTime, 0.02) }
 export function setMood(m: Mood) {
   mood = m; if (!ctx) return
-  const lv: Record<Mood, [number, number]> = { title: [.11, .1], shore: [.1, .1], river: [.08, .08], cave: [.15, .02], boss1: [.03, .03], boss2: [.06, .03], boss3: [.09, .04], calm: [.13, .1], grey: [0, .035], dream: [0, .02], act1: [0, .03], act2: [0, .03], act3: [0, .03], melody: [.05, .025], mirror: [.05, .025], tune1: [.03, .02], tune2: [.04, .02], tune3: [.07, .02], data: [.02, .02], server: [.06, .01], algo1: [.02, .02], algo2: [.03, .02], algo3: [.04, .02], map: [.04, .05], under: [.13, .01], carto1: [.05, .02], carto2: [.06, .02], carto3: [.08, .02], plant: [.05, .01], disco: [0, .01], shift1: [.06, .01], shift2: [.03, .01], shift3: [0, .01] }
+  const lv: Record<Mood, [number, number]> = { title: [.11, .1], hub: [.02, 0], shore: [.1, .1], river: [.08, .08], cave: [.15, .02], boss1: [.03, .03], boss2: [.06, .03], boss3: [.09, .04], calm: [.13, .1], grey: [0, .035], dream: [0, .02], act1: [0, .03], act2: [0, .03], act3: [0, .03], melody: [.05, .025], mirror: [.05, .025], tune1: [.03, .02], tune2: [.04, .02], tune3: [.07, .02], data: [.02, .02], server: [.06, .01], algo1: [.02, .02], algo2: [.03, .02], algo3: [.04, .02], map: [.04, .05], under: [.13, .01], carto1: [.05, .02], carto2: [.06, .02], carto3: [.08, .02], plant: [.05, .01], disco: [0, .01], shift1: [.06, .01], shift2: [.03, .01], shift3: [0, .01] }
   droneGain.gain.setTargetAtTime(lv[m][0], ctx.currentTime, 0.6); seaGain.gain.setTargetAtTime(lv[m][1], ctx.currentTime, 0.6)
 }
 
@@ -103,6 +103,7 @@ function play(step: number, bar: number, t: number) {
   const b = bar % 8, long = bar % 16 >= 8
   if (mood === 'grey' || mood === 'dream' || mood.startsWith('act')) return theatre(s, b, bar, t)
   if (mood === 'melody' || mood === 'mirror' || mood.startsWith('tune')) return twins(s, bar, t)
+  if (mood === 'hub') return office(s, bar, t)
   if (mood === 'plant' || mood === 'disco' || mood.startsWith('shift')) return factory(s, bar, t)
   if (mood === 'map' || mood === 'under' || mood.startsWith('carto')) return fable(s, bar, t)
   if (mood === 'data' || mood === 'server' || mood.startsWith('algo')) return machine(s, bar, t)
@@ -182,6 +183,16 @@ function twins(s: number, bar: number, t: number) {
   const a = step2midi(4 + n * up + (boss ? 7 : 0)), h = step2midi(4 + n * up + 2 * up + (boss ? 7 : 0))
   tone(musicBus, 'sawtooth', f(a) * sour, t, .42, .11, { cut: 2800, vib: true, atk: .012 }); tone(musicBus, 'sawtooth', f(h) / sour, t, .42, .07, { cut: 2400, vib: true, atk: .012 })
 }
+// The newsroom after hours: G major, 4/4 with a lazy swing, electric piano and brushes.
+const O_CH = [[43,59,62,66,69],[40,59,62,67,71],[45,60,64,67,71],[38,57,60,66,71],[43,59,62,66,69],[47,57,62,66,69],[48,59,64,67,71],[38,60,64,66,69]]
+const O_TUNE = [[74,_,_,71,_,_,69,_],[67,_,_,_,_,_,_,_],[72,_,_,71,_,_,67,_],[69,_,_,_,_,66,69,_],[74,_,_,78,_,_,76,74],[_,_,_,71,_,_,_,_],[76,_,_,74,_,_,71,_],[69,_,_,_,_,_,_,_]]
+function office(s: number, bar: number, t0: number) {
+  const b = bar % 8, c = O_CH[b], t = t0 + (s % 2 ? .05 : 0)
+  if (s === 0 || s === 3) for (const n of c.slice(1)) { tone(musicBus, 'sine', f(n), t, s ? .5 : 1.1, .075, { atk: .006 }); tone(musicBus, 'triangle', f(n + 12), t, .25, .018, { atk: .004 }) }
+  if (s === 0 || s === 4) bassNote(s ? c[0] + 7 : c[0], t, .3, .5); if (s === 7) bassNote(c[0] + 12, t, .18, .15)
+  if (s === 0) kick(t, .3); if (s % 4 === 2) hiss(musicBus, t, .16, .07, 'highpass', 3200); hat(t, s % 2 ? .018 : .03)
+  const m = O_TUNE[b][s]; if (m && bar % 16 > 3) { tone(musicBus, 'sine', f(m), t, .7, .15, { vib: true, atk: .01 }); tone(musicBus, 'triangle', f(m + 12), t, .2, .03) }
+}
 // The factory: E minor, 4/4. One riff heard two ways, as machinery and as disco.
 const P_CH = [[40,59,64,67],[40,59,64,67],[36,60,64,67],[38,57,62,66],[40,59,64,67],[43,59,62,67],[45,60,64,69],[47,59,63,66]]
 const P_TUNE = [[76,_,79,76,_,83,_,81],[_,79,_,76,_,_,74,_],[72,_,76,72,_,79,_,76],[_,74,_,78,_,_,81,_],[83,_,_,83,81,_,79,_],[79,_,78,_,74,_,_,_],[76,_,81,_,84,_,83,81],[78,_,_,75,_,_,_,_]]
@@ -240,6 +251,7 @@ function lead(m: number, t: number, v: number) { if (m) { tone(musicBus, 'triang
 
 const at = () => (ctx ? ctx.currentTime : 0)
 export const sfx = {
+  door: () => { [55, 62, 67, 74].forEach((m, i) => tone(fxBus, 'triangle', f(m), at() + i * .05, .3, .12)); hiss(fxBus, at(), .2, .08, 'lowpass', 900) },
   jump: () => tone(fxBus, 'square', 230, at(), .13, .1, { to: 480 }),
   throw: () => hiss(fxBus, at(), .1, .2, 'bandpass', 2600),
   hit: () => { hiss(fxBus, at(), .09, .3, 'highpass', 1500); tone(fxBus, 'square', 320, at(), .08, .12, { to: 120 }) },

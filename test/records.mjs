@@ -6,7 +6,7 @@ const require = createRequire(import.meta.url); let pw; try { pw = require('play
 const b = await pw.chromium.launch(), page = await b.newPage()
 await page.goto(pathToFileURL(path.resolve('dist/index.html')).href); await page.waitForFunction(() => window.__rk?.game.scene.isActive('title'))
 const out = await page.evaluate(() => {
-  const { game, press, release } = window.__rk; game.scene.getScene('title').go(); game.loop.stop(); let now = performance.now()
+  const { game, press, release } = window.__rk; window.__rk.play(0); game.loop.stop(); let now = performance.now()
   const f = n => { while (n--) { now += 1000 / 60; game.loop.now = now; for (const e of ['prestep', 'step']) game.events.emit(e, now, 1000 / 60); game.scene.update(now, 1000 / 60); game.events.emit('poststep', now, 1000 / 60) } }
   f(5); const s = game.scene.getScene('stage'), T = 16
   const at = (x, y) => { s.foes.slice().forEach(e => s.remove(e)); s.p.body.reset(x * T, y * T - 16); s.hp = 5; f(15) }

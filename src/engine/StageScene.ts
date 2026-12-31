@@ -143,7 +143,7 @@ export class StageScene extends Phaser.Scene {
     this.cameras.main.postFX?.clear()
     if (d.power.kind === 'light' && this.game.renderer.type === Phaser.WEBGL) { this.tone = this.cameras.main.postFX.addColorMatrix(); this.tone.saturate(-.8) }
     const pad = document.getElementById('pad'), btn = pad?.querySelector('[data-k=bass]'); if (btn) btn.textContent = d.power.button
-    pad?.classList.toggle('helper', this.helpers.length > 0)
+    pad?.classList.remove('hub'); pad?.classList.toggle('helper', this.helpers.length > 0)
     this.setWorld(0, true)
     this.cameras.main.startFollow(this.p, true, .14, .1, -30, 26); this.cameras.main.setDeadzone(24, 40)
     this.cameras.main.fadeIn(500, 11, 18, 24)
@@ -173,18 +173,18 @@ export class StageScene extends Phaser.Scene {
     this.bar = fix(this.add.graphics()); this.barName = fix(label(this, 240, 240, this.d.boss.name)).setOrigin(.5).setVisible(false).setShadow(1, 1, '#0d1620', 0)
     this.bubbleBox = this.add.graphics(); this.bubbleText = label(this, 0, 0, '', 8, '#10202a', 190); this.bubble = this.add.container(0, 0, [this.bubbleBox, this.bubbleText]).setDepth(20).setVisible(false)
     const bg = this.add.rectangle(0, 0, 480, 270, 0x0b1218, .75).setOrigin(0)
-    this.pauseBox = fix(this.add.container(0, 0, [bg, label(this, 240, 110, 'ΠΑΥΣΗ', 16, '#ffe2a0').setOrigin(.5), label(this, 240, 145, matchMedia('(pointer:coarse)').matches ? 'Πάτα ξανά το II για συνέχεια' : 'P: συνέχεια     M: ήχος').setOrigin(.5)])).setDepth(60).setVisible(false)
+    this.pauseBox = fix(this.add.container(0, 0, [bg, label(this, 240, 110, 'ΠΑΥΣΗ', 16, '#ffe2a0').setOrigin(.5), label(this, 240, 145, matchMedia('(pointer:coarse)').matches ? 'II: συνέχεια\n\nΔΙΣΚΟΣ: πίσω στη σύνταξη' : 'P: συνέχεια     M: ήχος\n\nX: πίσω στη σύνταξη').setOrigin(.5, 0).setAlign('center')])).setDepth(60).setVisible(false)
     for (const c of this.pauseBox.list as Phaser.GameObjects.Text[]) c.setScrollFactor(0)
   }
 
   // ---- main loop ----
   update(_t: number, ms: number) {
     if (pressed('mute')) audio.toggleMute()
-    if ((pressed('pause') || this.wantPause && !this.paused) && !this.done) { this.paused = !this.paused; this.pauseBox.setVisible(this.paused); this.paused ? this.physics.world.pause() : this.physics.world.resume(); this.paused ? this.tweens.pauseAll() : this.tweens.resumeAll(); this.time.paused = this.paused }
+    if ((pressed('pause') || this.wantPause && !this.paused) && !this.done) { this.paused = !this.paused; clearPresses(); this.pauseBox.setVisible(this.paused); this.paused ? this.physics.world.pause() : this.physics.world.resume(); this.paused ? this.tweens.pauseAll() : this.tweens.resumeAll(); this.time.paused = this.paused }
     this.wantPause = false
-    if (this.paused) return
+    if (this.paused) { if (pressed('throw')) { this.time.paused = false; this.tweens.resumeAll(); this.scene.start('hub', { from: this.d.id }) } return }
     // Must run before player(), which consumes the jump press.
-    if (this.done && pressed('jump')) { this.scene.start('title'); return }
+    if (this.done && pressed('jump')) { this.scene.start('hub', { from: this.d.id }); return }
     const dt = Math.min(ms, 50) / 1000; if (!this.done) this.clock += dt
     this.beat.update(dt); this.player(dt); this.updateRivers(dt); this.updateDice(dt); this.updateWorlds(dt); this.updateFoes(dt); this.updateHazards(dt); this.updateShots(); this.updateBoss(dt); this.touchThings(); this.scenery()
   }
