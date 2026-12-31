@@ -2,11 +2,11 @@
 export interface StageData {
   /** Texture names and wording that differ per stage. */
   skin: {
-    walker: string; gull: string; quant: string; heavy: string; npc: string; power: string; terrain: 'basalt' | 'theatre' | 'chalk' | 'circuit' | 'parchment' | 'plant' | 'reef'
+    walker: string; gull: string; quant: string; heavy: string; npc: string; power: string; terrain: 'basalt' | 'theatre' | 'chalk' | 'circuit' | 'parchment' | 'plant' | 'reef' | 'venue'
     sky: string; far: string; mid: string; sea: string; wall?: string; clouds?: string; popup?: string; heal?: string; cloudTint: number; rain: boolean
   }
-  /** bass: shockwave. light: switches between the grey world (0) and the dream (1). voice: turns every curve upside down. paste: drops a page to stand on, two per jump. fold: joins the two creases of a pair. dash: a burst nothing can touch, recharged at once when it starts on the beat. raft: throws a plank on the water to ride and steer. */
-  power: { kind: 'bass' | 'light' | 'voice' | 'paste' | 'fold' | 'dash' | 'raft'; button: string; found: string }
+  /** bass: shockwave. light: switches between the grey world (0) and the dream (1). voice: turns every curve upside down. paste: drops a page to stand on, two per jump. fold: joins the two creases of a pair. dash: a burst nothing can touch, recharged at once when it starts on the beat. raft: throws a plank on the water to ride and steer. cable: plugs into the nearest socket overhead and swings from it. */
+  power: { kind: 'bass' | 'light' | 'voice' | 'paste' | 'fold' | 'dash' | 'raft' | 'cable'; button: string; found: string }
   /** What other stages gain once all five records here are found. */
   assist: string
   /** x, y, w, world. One-way ledges that exist in one world only. */
@@ -45,6 +45,10 @@ export interface StageData {
   shades?: { x0: number; x1: number }
   /** Heading over the records on the result screen, when they are not the five defining ones. */
   five?: string
+  /** x, y, rope, sway. Sockets overhead for the cable: rope length and sideways drift in tiles. */
+  sockets?: [number, number, number, number][]
+  /** A raven that moves to its next perch when approached; at the last one it gives up the record. */
+  raven?: { record: number; at: [number, number][] }
   /** x, y. Numbered drums that throw the player up. */
   drums?: [number, number][]
   /** x, y, w, h. Updrafts, dream world only. */
@@ -78,6 +82,6 @@ export interface StageData {
   carvings: { x: number; y: number; text: string }[]
   cave: [number, number]
   bass: [number, number]
-  boss: { x0: number; x1: number; floor: number; name: string; kind: 'metronome' | 'prompter' | 'tuner' | 'algorithm' | 'dividers' | 'press' | 'noise'; acts: [string, string] }
+  boss: { x0: number; x1: number; floor: number; name: string; kind: 'metronome' | 'prompter' | 'tuner' | 'algorithm' | 'dividers' | 'press' | 'noise' | 'kit'; acts: [string, string] }
   ending: string[]
 }

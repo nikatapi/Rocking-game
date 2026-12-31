@@ -17,10 +17,15 @@ html.touch #pad [data-k=jump]{right:max(12px,env(safe-area-inset-right));bottom:
 html.touch #pad [data-k=throw]{right:calc(max(12px,env(safe-area-inset-right)) + 74px);bottom:24px}
 html.touch #pad [data-k=bass]{right:calc(max(12px,env(safe-area-inset-right)) + 36px);bottom:96px}
 html.touch #pad [data-k=assist]{right:calc(max(12px,env(safe-area-inset-right)) + 110px);bottom:96px;display:none}
-html.touch #pad.hub [data-k=throw]{display:none}
+html.touch #pad.hub [data-k=throw],html.touch #pad:not(.hub) [data-k=up],html.touch #pad:not(.hub) [data-k=down]{display:none}
+html.touch #pad.hub :is([data-k=left],[data-k=right],[data-k=up],[data-k=down]){width:54px;height:54px}
+html.touch #pad.hub [data-k=left]{bottom:66px}
+html.touch #pad.hub [data-k=right]{left:calc(max(12px,env(safe-area-inset-left)) + 96px);bottom:66px}
+html.touch #pad [data-k=up]{left:calc(max(12px,env(safe-area-inset-left)) + 48px);bottom:114px}
+html.touch #pad [data-k=down]{left:calc(max(12px,env(safe-area-inset-left)) + 48px);bottom:18px}
 html.touch #pad.helper [data-k=assist]{display:block}
 html.touch #pad [data-k=pause]{width:40px;height:40px;left:50%;margin-left:-20px;top:max(6px,env(safe-area-inset-top))}
 @media (orientation:portrait){html.touch #game{bottom:190px}}
 </style></head><body><div id="game"></div>
-<div id="pad"><button data-k="left" aria-label="Αριστερά">◀</button><button data-k="right" aria-label="Δεξιά">▶</button><button data-k="jump">ΑΛΜΑ</button><button data-k="throw">ΔΙΣΚΟΣ</button><button data-k="bass">ΜΠΑΣΟ</button><button data-k="assist">ΒΟΗΘΟΣ</button><button data-k="pause" aria-label="Παύση">II</button></div>
+<div id="pad"><button data-k="left" aria-label="Αριστερά">◀</button><button data-k="right" aria-label="Δεξιά">▶</button><button data-k="up" aria-label="Πάνω">▲</button><button data-k="down" aria-label="Κάτω">▼</button><button data-k="jump">ΑΛΜΑ</button><button data-k="throw">ΔΙΣΚΟΣ</button><button data-k="bass">ΜΠΑΣΟ</button><button data-k="assist">ΒΟΗΘΟΣ</button><button data-k="pause" aria-label="Παύση">II</button></div>
 <script type="module" src="/src/main.ts"></script></body></html>

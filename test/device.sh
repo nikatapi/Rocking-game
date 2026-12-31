@@ -4,6 +4,8 @@ set -euo pipefail
 pkg=io.github.nikatapi.rockinggame
 adb install -r rocking-game.apk
 adb shell settings put secure immersive_mode_confirmations confirmed
+# A new emulator's own apps are slow to start, and their "not responding" dialogs would cover the game. One about the game itself still fails the check below.
+adb shell settings put global hide_error_dialogs 1
 adb logcat -c
 adb shell am start -W -n $pkg/.MainActivity
 fail() { echo "::error::$1"; adb logcat -d | grep -E "rk:|chromium:|AndroidRuntime|ANR in|Input dispatching timed out|lowmemorykiller|am_kill|am_crash|Process $pkg|$pkg.*(died|crash|ANR)" | tail -40 || true; exit 1; }
@@ -34,6 +36,12 @@ button() {
   f=$(adb shell dumpsys window windows | grep -A40 "Window{.*$pkg" | grep -oE '[ m][fF]rame=\[[0-9]+,[0-9]+\]' | head -1 | grep -oE '[0-9]+,[0-9]+' || echo 0,0); f=${f:-0,0}
   echo $(( x + ${f%,*} )) $(( y + ${f#*,} ))
 }
+# Holding an arrow button until the page logs the result. The position is read again each time, in case the layout has moved.
+hold() {
+  local n x y
+  for n in 1 2 3; do got_it; read -r x y < <(button "$1"); adb shell input swipe $x $y $x $y 2500; if seen "$2" 8; then echo "The $1 arrow at $x,$y worked on try $n"; return 0; fi; echo "The $1 arrow at $x,$y did nothing on try $n:"; state; done
+  return 1
+}
 newsroom() {
   local n h; h=$(count hub)
   for n in 1 2 3; do got_it; adb shell input tap $((W / 2)) $((H / 2)); if more hub "$h" 10; then echo "Newsroom opened on tap $n"; sleep 2; return 0; fi; echo "Tap $n on the title did nothing:"; state; done
@@ -42,10 +50,9 @@ newsroom() {
 newsroom || fail "Tapping never opened the newsroom"
 adb logcat -d | grep -oE 'rk:btn.*' | cut -d'"' -f1; adb shell dumpsys window windows | grep -A40 "Window{.*$pkg" | grep -iE 'frame=|cutout' | head -4 || true
 adb exec-out screencap -p > device-1b-newsroom.png
-# Holding the right arrow walks past at least one more door.
-read -r x y < <(button right); echo "Right arrow at $x,$y"
-adb shell input swipe $x $y $x $y 2500; seen 'near [1-9]' 5 || fail "The right arrow did not walk anywhere"
-# Back leads to the title, and from there the newsroom starts at the first door again.
+# Holding the up arrow walks along the map to at least one more point.
+hold up 'near [1-9]' || fail "The up arrow did not walk anywhere"
+# Back leads to the title, and from there the map starts at the first point again.
 t=$(count title); adb shell input keyevent BACK; more title "$t" 10 || fail "Back did not return to the title"
 sleep 2; newsroom || fail "The newsroom did not open a second time"
 read -r x y < <(button bass); echo "Door button at $x,$y"
@@ -60,11 +67,12 @@ done
 # The stage logs its name before it loads, which takes the emulator's software renderer many seconds.
 seen playing 60 || { state; fail "The stage never started running"; }
 sleep 1; adb exec-out screencap -p > device-2-start.png
-read -r x y < <(button right); adb shell input swipe $x $y $x $y 2500; seen ran 10 || { state; fail "The right arrow did not move the player in the stage"; }
+hold right ran || fail "The right arrow did not move the player in the stage"
 adb logcat -d | grep -E 'rk:(stage|playing|ran)' | cut -c1-90; sleep 1
 adb exec-out screencap -p > device-3-ran.png
 adb shell input keyevent BACK; sleep 1; adb exec-out screencap -p > device-4-paused.png
 adb shell pidof $pkg || fail "App is no longer running"
 adb logcat -d > log.txt
 if grep -E "FATAL EXCEPTION|chromium.*(Uncaught|SyntaxError)" log.txt; then fail "App crashed or the page threw"; fi
+if grep -E "ANR in $pkg" log.txt; then fail "The game stopped responding"; fi
 if cmp -s device-2-start.png device-3-ran.png; then fail "Nothing moved on screen"; fi

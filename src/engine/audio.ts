@@ -3,9 +3,9 @@ export const EIGHTH = 0.215
 let ctx: AudioContext | null = null, master: GainNode, musicBus: GainNode, fxBus: GainNode, noise: AudioBuffer
 let drive: WaveShaperNode, droneGain: GainNode, seaGain: GainNode
 export let muted = false
-export type Mood = 'title' | 'hub' | 'shore' | 'river' | 'cave' | 'boss1' | 'boss2' | 'boss3' | 'calm' | 'grey' | 'dream' | 'act1' | 'act2' | 'act3' | 'melody' | 'mirror' | 'tune1' | 'tune2' | 'tune3' | 'data' | 'server' | 'algo1' | 'algo2' | 'algo3' | 'map' | 'under' | 'carto1' | 'carto2' | 'carto3' | 'plant' | 'disco' | 'shift1' | 'shift2' | 'shift3' | 'tide' | 'storm1' | 'storm2' | 'storm3'
+export type Mood = 'title' | 'hub' | 'shore' | 'river' | 'cave' | 'boss1' | 'boss2' | 'boss3' | 'calm' | 'grey' | 'dream' | 'act1' | 'act2' | 'act3' | 'melody' | 'mirror' | 'tune1' | 'tune2' | 'tune3' | 'data' | 'server' | 'algo1' | 'algo2' | 'algo3' | 'map' | 'under' | 'carto1' | 'carto2' | 'carto3' | 'plant' | 'disco' | 'shift1' | 'shift2' | 'shift3' | 'tide' | 'storm1' | 'storm2' | 'storm3' | 'gig' | 'blast1' | 'blast2' | 'blast3'
 /** Eighths per bar. A list means a new random length each bar. */
-const BAR: Record<Mood, number | number[]> = { title: 7, hub: 8, shore: 7, river: 7, cave: 7, calm: 7, boss1: 8, boss2: 7, boss3: [5, 7, 9], grey: 10, dream: 10, act1: 7, act2: 9, act3: 10, melody: 12, mirror: 12, tune1: 12, tune2: 12, tune3: 12, data: 8, server: 8, algo1: 8, algo2: 8, algo3: [6, 8, 10], map: 10, under: 10, carto1: 10, carto2: 7, carto3: [7, 10, 5], plant: 8, disco: 8, shift1: 8, shift2: 8, shift3: 8, tide: 6, storm1: 6, storm2: 6, storm3: 6 }
+const BAR: Record<Mood, number | number[]> = { title: 7, hub: 8, shore: 7, river: 7, cave: 7, calm: 7, boss1: 8, boss2: 7, boss3: [5, 7, 9], grey: 10, dream: 10, act1: 7, act2: 9, act3: 10, melody: 12, mirror: 12, tune1: 12, tune2: 12, tune3: 12, data: 8, server: 8, algo1: 8, algo2: 8, algo3: [6, 8, 10], map: 10, under: 10, carto1: 10, carto2: 7, carto3: [7, 10, 5], plant: 8, disco: 8, shift1: 8, shift2: 8, shift3: 8, tide: 6, storm1: 6, storm2: 6, storm3: 6, gig: 8, blast1: 8, blast2: 8, blast3: 8 }
 let mood: Mood = 'title'
 const f = (m: number) => 440 * 2 ** ((m - 69) / 12)
 
@@ -46,7 +46,7 @@ export function background(hidden: boolean) { if (ctx) void (hidden ? ctx.suspen
 export function toggleMute() { muted = !muted; if (ctx) master.gain.setTargetAtTime(muted ? 0 : 0.8, ctx.currentTime, 0.02) }
 export function setMood(m: Mood) {
   mood = m; if (!ctx) return
-  const lv: Record<Mood, [number, number]> = { title: [.11, .1], hub: [.02, 0], shore: [.1, .1], river: [.08, .08], cave: [.15, .02], boss1: [.03, .03], boss2: [.06, .03], boss3: [.09, .04], calm: [.13, .1], grey: [0, .035], dream: [0, .02], act1: [0, .03], act2: [0, .03], act3: [0, .03], melody: [.05, .025], mirror: [.05, .025], tune1: [.03, .02], tune2: [.04, .02], tune3: [.07, .02], data: [.02, .02], server: [.06, .01], algo1: [.02, .02], algo2: [.03, .02], algo3: [.04, .02], map: [.04, .05], under: [.13, .01], carto1: [.05, .02], carto2: [.06, .02], carto3: [.08, .02], plant: [.05, .01], disco: [0, .01], shift1: [.06, .01], shift2: [.03, .01], shift3: [0, .01], tide: [.1, .1], storm1: [.1, .06], storm2: [.11, .06], storm3: [.13, .06] }
+  const lv: Record<Mood, [number, number]> = { title: [.11, .1], hub: [.02, 0], shore: [.1, .1], river: [.08, .08], cave: [.15, .02], boss1: [.03, .03], boss2: [.06, .03], boss3: [.09, .04], calm: [.13, .1], grey: [0, .035], dream: [0, .02], act1: [0, .03], act2: [0, .03], act3: [0, .03], melody: [.05, .025], mirror: [.05, .025], tune1: [.03, .02], tune2: [.04, .02], tune3: [.07, .02], data: [.02, .02], server: [.06, .01], algo1: [.02, .02], algo2: [.03, .02], algo3: [.04, .02], map: [.04, .05], under: [.13, .01], carto1: [.05, .02], carto2: [.06, .02], carto3: [.08, .02], plant: [.05, .01], disco: [0, .01], shift1: [.06, .01], shift2: [.03, .01], shift3: [0, .01], tide: [.1, .1], storm1: [.1, .06], storm2: [.11, .06], storm3: [.13, .06], gig: [.04, .015], blast1: [.03, .02], blast2: [.04, .02], blast3: [.05, .03] }
   droneGain.gain.setTargetAtTime(lv[m][0], ctx.currentTime, 0.6); seaGain.gain.setTargetAtTime(lv[m][1], ctx.currentTime, 0.6)
 }
 
@@ -104,6 +104,7 @@ function play(step: number, bar: number, t: number) {
   if (mood === 'grey' || mood === 'dream' || mood.startsWith('act')) return theatre(s, b, bar, t)
   if (mood === 'melody' || mood === 'mirror' || mood.startsWith('tune')) return twins(s, bar, t)
   if (mood === 'tide' || mood.startsWith('storm')) return surge(s, bar, t)
+  if (mood === 'gig' || mood.startsWith('blast')) return gig(s, bar, t)
   if (mood === 'hub') return office(s, bar, t)
   if (mood === 'plant' || mood === 'disco' || mood.startsWith('shift')) return factory(s, bar, t)
   if (mood === 'map' || mood === 'under' || mood.startsWith('carto')) return fable(s, bar, t)
@@ -198,6 +199,18 @@ function surge(s: number, bar: number, t: number) {
   if (s === 0 || s === 2 && b % 2 || mood === 'storm3' && s % 2 === 0) kick(t, .75); if (s === 3) snare(t, .32); if (s % 3 === 0) hiss(musicBus, t, .4, .06, 'highpass', 5200); else hat(t, .05)
   const m = S_TUNE[b][s]; if (m) { tone(musicBus, 'sawtooth', f(m), t, .5, .06, { vib: true, atk: .02, cut: 2600 }); tone(musicBus, 'triangle', f(m + 12), t, .5, .04) }
 }
+// A stoner groove in E for the walk between venues. The boss plays the same riff over three bars of blast beats and one bar to breathe.
+const G_RIFF = [[0,_,3,0,_,5,3,_],[0,_,3,0,_,6,5,3],[0,_,3,0,_,5,3,_],[-2,_,-2,0,_,_,_,_]]
+const G_LEAD = [[76,_,79,_,81,_,79,76],[_,_,74,_,76,_,_,_],[83,_,81,79,_,81,_,76],[_,_,74,71,_,_,_,_]]
+export const isBreath = (bar: number) => bar % 4 === 3
+function gig(s: number, bar: number, t: number) {
+  const r = G_RIFF[bar % 4][s], boss = mood.startsWith('blast'), fast = mood === 'blast3' ? 3 : 2
+  if (r !== _) { bassNote(40 + r, t, .3, .3); for (const i of [0, 7]) tone(drive, 'sawtooth', f(40 + r + i), t, .3, .2) }
+  if (boss && !isBreath(bar)) { for (let i = 0; i < fast; i++) { const u = t + i * EIGHTH / fast; kick(u, .5); i % 2 ? hat(u, .06) : snare(u, .14) } if (s === 0) hiss(musicBus, t, .5, .08, 'highpass', 5000); return }
+  if (s === 0 || s === 3 || !boss && s === 5 && bar % 2) kick(t, .75)
+  if (s === 4 || boss && s > 5) snare(t, .3); hat(t, s % 2 ? .04 : .09)
+  const m = bar % 8 >= 4 ? G_LEAD[bar % 4][s] : _; if (m !== _ && !boss) { tone(musicBus, 'sawtooth', f(m), t, .3, .06, { vib: true, atk: .01, cut: 2400 }); tone(musicBus, 'square', f(m), t, .24, .025, { cut: 1500 }) }
+}
 // The newsroom after hours: G major, 4/4 with a lazy swing, electric piano and brushes.
 const O_CH = [[43,59,62,66,69],[40,59,62,67,71],[45,60,64,67,71],[38,57,60,66,71],[43,59,62,66,69],[47,57,62,66,69],[48,59,64,67,71],[38,60,64,66,69]]
 const O_TUNE = [[74,_,_,71,_,_,69,_],[67,_,_,_,_,_,_,_],[72,_,_,71,_,_,67,_],[69,_,_,_,_,66,69,_],[74,_,_,78,_,_,76,74],[_,_,_,71,_,_,_,_],[76,_,_,74,_,_,71,_],[69,_,_,_,_,_,_,_]]
@@ -266,6 +279,9 @@ function lead(m: number, t: number, v: number) { if (m) { tone(musicBus, 'triang
 
 const at = () => (ctx ? ctx.currentTime : 0)
 export const sfx = {
+  plug: () => { tone(fxBus, 'square', 90, at(), .05, .2); hiss(fxBus, at(), .05, .25, 'highpass', 2500); tone(drive, 'sawtooth', f(52), at() + .03, .3, .16) },
+  unplug: () => { hiss(fxBus, at(), .09, .16, 'bandpass', 1500); tone(fxBus, 'triangle', 240, at(), .12, .14, { to: 520 }) },
+  caw: () => { for (const d of [0, .17]) tone(fxBus, 'sawtooth', 720, at() + d, .12, .09, { to: 430, cut: 1900 }) },
   raft: () => { tone(fxBus, 'triangle', 150, at(), .14, .3, { to: 85 }); hiss(fxBus, at() + .04, .28, .2, 'bandpass', 900) },
   scream: () => { hiss(fxBus, at(), .3, .14, 'bandpass', 1900); tone(fxBus, 'sawtooth', 620, at(), .26, .05, { to: 380 }) },
   door: () => { [55, 62, 67, 74].forEach((m, i) => tone(fxBus, 'triangle', f(m), at() + i * .05, .3, .12)); hiss(fxBus, at(), .2, .08, 'lowpass', 900) },

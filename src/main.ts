@@ -7,7 +7,7 @@ import { makeBackdrops, makeSprites } from './engine/art'
 import { StageScene } from './engine/StageScene'
 import { HubScene } from './engine/HubScene'
 import { STAGES, progress } from './stages'
-import { label } from './engine/ui'
+import { label, watchButtons } from './engine/ui'
 
 class Boot extends Phaser.Scene {
   constructor() { super('boot') }
@@ -54,7 +54,7 @@ const game = new Phaser.Game({
   physics: { default: 'arcade', arcade: { gravity: { x: 0, y: 900 }, debug: false } },
   scene: [Boot, Title, HubScene, StageScene],
 })
-bindInput(audio.unlock)
+bindInput(audio.unlock); watchButtons('right', 'up', 'bass')
 addEventListener('visibilitychange', () => {
   audio.background(document.hidden)
   if (document.hidden && game.scene.isActive('stage')) (game.scene.getScene('stage') as StageScene).wantPause = true

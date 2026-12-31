@@ -6,7 +6,8 @@ import { marinis } from './marinis'
 import { orfanoudakis } from './orfanoudakis'
 import { antoniadis } from './antoniadis'
 import { tatsi } from './tatsi'
-export const STAGES: StageData[] = [kalamoutsos, karadimitris, lettas, marinis, orfanoudakis, antoniadis, tatsi]
+import { kourelis } from './kourelis'
+export const STAGES: StageData[] = [kalamoutsos, karadimitris, lettas, marinis, orfanoudakis, antoniadis, tatsi, kourelis]
 
 /** Progress lives in the player's own browser. */
 type Save = Record<string, { cleared: boolean; records: number[] }>

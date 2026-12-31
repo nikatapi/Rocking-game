@@ -1,10 +1,12 @@
-export type Key = 'left' | 'right' | 'jump' | 'throw' | 'bass' | 'assist' | 'pause' | 'mute' | 'enter'
+export type Key = 'left' | 'right' | 'jump' | 'throw' | 'bass' | 'assist' | 'pause' | 'mute' | 'enter' | 'up' | 'down'
 const map: Record<string, Key> = {
   ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
   Space: 'jump', KeyZ: 'jump', ArrowUp: 'jump', KeyW: 'jump',
   KeyX: 'throw', KeyJ: 'throw', KeyC: 'bass', KeyK: 'bass', KeyV: 'assist', KeyL: 'assist',
-  Escape: 'pause', KeyP: 'pause', KeyM: 'mute', Enter: 'enter',
+  Escape: 'pause', KeyP: 'pause', KeyM: 'mute', Enter: 'enter', ArrowDown: 'down', KeyS: 'down',
 }
+/** Up jumps in a stage and walks up on the map, so it counts as both. */
+const isUp = (e: KeyboardEvent) => e.code === 'ArrowUp' || e.code === 'KeyW'
 export const held: Partial<Record<Key, boolean>> = {}
 const queue = new Set<Key>()
 export function press(k: Key) { if (!held[k]) queue.add(k); held[k] = true }
@@ -23,9 +25,9 @@ export function bindInput(onGesture: () => void) {
   addEventListener('keydown', e => {
     onGesture()
     const k = map[e.code]; if (!k || e.ctrlKey || e.metaKey) return
-    e.preventDefault(); if (!e.repeat) { press(k); if (e.code === 'ArrowUp' || e.code === 'KeyW') { release('enter'); press('enter'); release('enter') } }
+    e.preventDefault(); if (!e.repeat) { press(k); if (isUp(e)) press('up') }
   })
-  addEventListener('keyup', e => { const k = map[e.code]; if (k) release(k) })
+  addEventListener('keyup', e => { const k = map[e.code]; if (k) release(k); if (isUp(e)) release('up') })
   addEventListener('blur', releaseAll)
   addEventListener('pointerdown', onGesture)
   document.querySelectorAll<HTMLButtonElement>('#pad button').forEach(b => {

@@ -37,6 +37,7 @@ export class StageScene extends Phaser.Scene {
   leafGroup!: Phaser.Physics.Arcade.Group; leaves: { s: Spr; t: number }[] = []; pagesLeft = 2; windows: { s: Spr; y: number; t: number; st: 'open' | 'closing' | 'gone' }[] = []; beams: { x: number; t: number; hot: boolean }[] = []
   board?: Spr; boardV = 0; boardY = 0; loud = 0; souls = 0; trail: { t: number; x: number; y: number; f: number; l: boolean }[] = []; shades: Phaser.GameObjects.Sprite[] = []; seaG!: Phaser.GameObjects.Graphics; ferry?: Phaser.GameObjects.Image; ram = 0
   told = 0; toldX = 0
+  hook?: { i: number; len: number }; socks: { s: Phaser.GameObjects.Sprite; x: number; y: number; vx: number; len: number; sway: number }[] = []; near = -1; last = -1; lastT = 0; flung = false; kick = 0; encore = false; raven?: { s: Phaser.GameObjects.Sprite; i: number; t: number; from: [number, number] }; hop = { t: -1, from: 0, to: 0 }
   dashT = 0; dashes = 1; hitBoss = false; heat = 0; lit = false; tunes = 0; spokes: { s: Spr; w: NonNullable<StageData['wheels']>[0]; i: number; x: number; y: number }[] = []; tick = 0; slam = { st: 'track', n: 0 }; glow!: Phaser.GameObjects.Graphics
   foldG!: Phaser.GameObjects.Graphics; foldTop!: Phaser.GameObjects.Graphics; foldT = 0; ghosts: { x: number; y: number; w: number; a: number; gone: boolean }[] = []; foot = { a: 0, b: 0, y: 0, dir: 1, t: -1, from: 0, to: 0 }
   keysDown = new Set<number>(); keyNow = -1; doorT = 0; keyDraw!: Phaser.GameObjects.Graphics
@@ -45,7 +46,7 @@ export class StageScene extends Phaser.Scene {
 
   create(d: StageData) {
     console.info('rk:stage ' + d.id) // test/device.sh waits for this
-    Object.assign(this, { d, foes: [], rivers: [], dice: [], hazards: [], flags: [], pickups: [], skies: [], toast: undefined, panel: undefined, panelNow: -1, talkers: [], hud: [], hudRec: [], layers: [], hp: MAXHP, got: new Set(), wantPause: false, world: 0, duo: [], gusts: [], pans: [], plates: [], kegs: [], leaves: [], pagesLeft: 2, windows: [], beams: [], keysDown: new Set(), keyNow: -1, doorT: 0, told: 0, board: undefined, boardV: 0, loud: 0, souls: 0, trail: [], shades: [], ferry: undefined, ram: 0, dashT: 0, dashes: 1, heat: 0, lit: false, tunes: 0, spokes: [], tick: 0, slam: { st: 'track', n: 0 }, foldT: 0, ghosts: [], turn: 0, tone: undefined, toneNow: 0, swapT: 0, helpers: STAGES.filter(o => o.id !== d.id && complete(o)), hasBass: false, deaths: 0, clock: 0, boss: null, bossState: 'none', gate: undefined, paused: false, busy: false, done: false, npc: undefined, msg: undefined, inv: 0, bassCd: 0, shotCd: 0, stun: 0, face: 1, bubbleNow: '', mood: d.power.kind === 'light' ? 'grey' : d.power.kind === 'voice' ? 'melody' : d.power.kind === 'paste' ? 'data' : d.power.kind === 'fold' ? 'map' : d.power.kind === 'dash' ? 'plant' : d.power.kind === 'raft' ? 'tide' : 'shore' })
+    Object.assign(this, { d, foes: [], rivers: [], dice: [], hazards: [], flags: [], pickups: [], skies: [], toast: undefined, panel: undefined, panelNow: -1, talkers: [], hud: [], hudRec: [], layers: [], hp: MAXHP, got: new Set(), wantPause: false, world: 0, duo: [], gusts: [], pans: [], plates: [], kegs: [], leaves: [], pagesLeft: 2, windows: [], beams: [], keysDown: new Set(), keyNow: -1, doorT: 0, told: 0, hook: undefined, socks: [], near: -1, last: -1, lastT: 0, flung: false, kick: 0, encore: false, raven: undefined, hop: { t: -1, from: 0, to: 0 }, board: undefined, boardV: 0, loud: 0, souls: 0, trail: [], shades: [], ferry: undefined, ram: 0, dashT: 0, dashes: 1, heat: 0, lit: false, tunes: 0, spokes: [], tick: 0, slam: { st: 'track', n: 0 }, foldT: 0, ghosts: [], turn: 0, tone: undefined, toneNow: 0, swapT: 0, helpers: STAGES.filter(o => o.id !== d.id && complete(o)), hasBass: false, deaths: 0, clock: 0, boss: null, bossState: 'none', gate: undefined, paused: false, busy: false, done: false, npc: undefined, msg: undefined, inv: 0, bassCd: 0, shotCd: 0, stun: 0, face: 1, bubbleNow: '', mood: d.power.kind === 'light' ? 'grey' : d.power.kind === 'voice' ? 'melody' : d.power.kind === 'paste' ? 'data' : d.power.kind === 'fold' ? 'map' : d.power.kind === 'dash' ? 'plant' : d.power.kind === 'raft' ? 'tide' : d.power.kind === 'cable' ? 'gig' : 'shore' })
     clearPresses(); audio.setMood(this.mood); this.beat.reset()
     const W = d.width * T, H = d.height * T
     this.physics.world.setBounds(0, -200, W, H + 400); this.cameras.main.setBounds(0, 0, W, H).setRoundPixels(true)
@@ -103,6 +104,8 @@ export class StageScene extends Phaser.Scene {
       const s = this.physics.add.sprite((c.x + i * c.gap) * T, c.y * T, 'plate', 0).setDepth(3); s.body.setSize(32, 8).setOffset(1, 1); s.body.reset(s.x, (c.y - this.graph(c, i)) * T + 5); this.platform(s); this.physics.add.collider(this.p, s); this.plates.push({ s, i, c })
     }
     this.leafGroup = this.physics.add.group({ allowGravity: false, immovable: true }); this.physics.add.collider(this.p, this.leafGroup); this.keyDraw = this.add.graphics().setDepth(.9)
+    for (const [x, y, len, sway] of d.sockets ?? []) this.socks.push({ s: this.add.sprite(x * T, y * T, 'socket', 0).setDepth(2.5), x: x * T, y: y * T, vx: 0, len: len * T, sway: sway * T })
+    if (d.raven) { const [x, y] = d.raven.at[0]; this.raven = { s: this.add.sprite(x * T, y * T - 12, 'raven', 0).setDepth(4), i: 0, t: 1, from: [x * T, y * T - 12] } }
     this.seaG = this.add.graphics().setDepth(6); this.sea.setVisible(!d.swell)
     d.souls?.at.forEach((x, i) => this.pickups.push({ s: this.add.sprite(x * T, 0, 'castaway', 0).setDepth(4), kind: 'soul', i, y: 0 }))
     if (d.shades) for (const a of [.62, .36]) this.shades.push(this.add.sprite(0, 0, 'hero', 0).setDepth(4.8).setTintFill(0x0a1018).setAlpha(a).setVisible(false))
@@ -201,12 +204,15 @@ export class StageScene extends Phaser.Scene {
     this.coyote = ground ? .1 : this.coyote - dt; this.buffer = pressed('jump') ? .12 : this.buffer - dt
     this.shotCd -= dt; this.bassCd -= dt; this.inv -= dt; this.stun -= dt; this.poseT -= dt
     const wantThrow = pressed('throw') || !!held.throw, wantBass = pressed('bass'), wantHelp = pressed('assist')
+    if (this.hook && (this.busy || this.done)) this.unhook()
     if (this.busy) { b.setVelocityX(0); p.setFrame(ground ? 0 : 7); return }
     const dir = this.stun > 0 ? 0 : (held.right ? 1 : 0) - (held.left ? 1 : 0)
     if (ground && this.dashT <= 0) this.dashes = 1
     if (this.dashT > 0) { this.dashing(dt); if (this.dashT > 0) { p.setFlipX(this.face < 0); p.setFrame(6); p.setAlpha(1); if (p.y > this.d.sea * T + 6) this.fall(); return } }
+    if (this.hook) { this.swing(dt, dir); if (wantBass || this.buffer > 0) { this.unhook(this.buffer > 0); this.buffer = 0 } if (wantThrow && this.shotCd <= 0) this.throwDisc(); if (dir) this.face = dir; p.setFlipX(this.face < 0); p.setFrame(this.poseT > 0 ? this.pose : 6); p.setAlpha(this.inv > 0 && Math.floor(this.clock * 18) % 2 ? .35 : 1); if (wantHelp && this.helpers.length) this.callHelper(); return }
+    if (ground) this.flung = false
     const ride = this.riding()
-    if (ride) b.setVelocityX(0); else if (this.stun <= 0) b.setVelocityX(Phaser.Math.Linear(b.velocity.x, dir * RUN, ground ? .32 : .2))
+    if (ride) b.setVelocityX(0); else if (this.stun <= 0) b.setVelocityX(Phaser.Math.Linear(b.velocity.x, dir * RUN, ground ? .32 : !this.flung ? .2 : dir * b.velocity.x < 0 ? .07 : Math.abs(b.velocity.x) > RUN || !dir ? .008 : .1))
     if (!dir && Math.abs(b.velocity.x) < 6) b.setVelocityX(0)
     if (dir) this.face = dir
     if (this.buffer > 0 && this.coyote > 0) { b.setVelocityY(JUMP); if (ride) b.setVelocityX(this.boardV); this.buffer = this.coyote = 0; this.rising = true; audio.sfx.jump() }
@@ -214,7 +220,7 @@ export class StageScene extends Phaser.Scene {
     // Only a real jump is cut short on release; bounces keep their full height.
     if (this.rising && !held.jump && b.velocity.y < -120) b.setVelocityY(b.velocity.y * .82)
     if (wantThrow && this.shotCd <= 0) this.throwDisc()
-    if (wantBass && this.hasBass && this.bassCd <= 0) this.d.power.kind === 'light' ? this.switchLight() : this.d.power.kind === 'voice' ? this.sing() : this.d.power.kind === 'paste' ? this.paste() : this.d.power.kind === 'fold' ? this.fold() : this.d.power.kind === 'dash' ? this.dash() : this.d.power.kind === 'raft' ? this.raft() : this.playBass()
+    if (wantBass && this.hasBass && this.bassCd <= 0) this.d.power.kind === 'light' ? this.switchLight() : this.d.power.kind === 'voice' ? this.sing() : this.d.power.kind === 'paste' ? this.paste() : this.d.power.kind === 'fold' ? this.fold() : this.d.power.kind === 'dash' ? this.dash() : this.d.power.kind === 'raft' ? this.raft() : this.d.power.kind === 'cable' ? this.plug() : this.playBass()
     if (wantHelp && this.helpers.length) this.callHelper()
     p.setFlipX(this.face < 0); b.setOffset(this.face < 0 ? 8 : 7, 3)
     p.setFrame(this.poseT > 0 ? this.pose : !ground ? (b.velocity.y < 0 ? 6 : 7) : Math.abs(b.velocity.x) > 24 && dir ? 2 + Math.floor(this.clock * 10) % 4 : Math.floor(this.clock * 1.8) % 2)
@@ -233,6 +239,7 @@ export class StageScene extends Phaser.Scene {
     this.hp -= dmg; audio.sfx.hurt(); this.cameras.main.shake(120, .006); this.inv = 1.3
     if (this.hp <= 0) return this.die()
     if (this.riding()) return // Being knocked into the sea would cost a second heart.
+    if (this.hook) return
     this.stun = .22; this.p.setVelocity(this.p.x < from ? -150 : 150, -170)
   }
   fall() {
@@ -244,6 +251,10 @@ export class StageScene extends Phaser.Scene {
   }
   placePlayer(at: { x: number; y: number }) { this.p.body.enable = true; this.p.body.reset(at.x, at.y); this.p.setVisible(true); this.stun = 0; clearPresses() }
   die() {
+    if (this.encore) {
+      this.encore = false; this.hp = MAXHP; this.busy = true; this.p.setVisible(false); this.p.body.enable = false; audio.sfx.record(); this.cameras.main.flash(400, 255, 226, 160)
+      this.time.delayedCall(420, () => { this.placePlayer(this.safe); this.inv = 3; this.busy = false; this.pop(this.p.x, this.p.y - 34, 'ENCORE!', '#ffe2a0') }); return
+    }
     this.busy = true; this.deaths++; this.p.setVisible(false); this.p.body.enable = false; this.burst(this.p.x, this.p.y, 0xe2a12f, 24)
     this.cameras.main.fadeOut(450, 11, 18, 24)
     this.time.delayedCall(700, () => { this.hp = MAXHP; if (this.bossState === 'fight') this.resetBoss(); this.placePlayer(this.ckpt); this.inv = 1.5; this.busy = false; this.cameras.main.fadeIn(350, 11, 18, 24) })
@@ -288,6 +299,43 @@ export class StageScene extends Phaser.Scene {
     const near = (o: { x: number; y: number }, r: number) => Phaser.Math.Distance.Between(x, y, o.x, o.y) < r
     for (const e of this.foes.slice()) if (near(e.s, RING - 14)) this.chaos(e)
     for (const h of this.hazards.slice()) if (near(h.s, RING + 6)) { if (h.kind !== 'tone' || !this.boss) { if (h.kind !== 'back') this.dropHazard(h); continue } h.kind = 'back'; h.t = 2.5; h.s.setFrame(1) }
+  }
+  // ---- the cable ----
+  plug() {
+    if (this.near < 0) { this.bassCd = .2; audio.sfx.clink(); this.pop(this.p.x, this.p.y - 26, 'ΠΟΥΘΕΝΑ ΠΡΙΖΑ', '#c9b8dc'); return }
+    const k = this.socks[this.near], p = this.p; this.hook = { i: this.near, len: Math.hypot(p.x - k.x, p.y - k.y) }; this.bassCd = .12; this.rising = false; this.buffer = 0; p.body.setAllowGravity(false); k.s.setFrame(1); audio.sfx.plug(); this.burst(k.x, k.y + 8, 0x7fff9a, 6)
+  }
+  unhook(jump = false) {
+    const h = this.hook; if (!h) return
+    this.hook = undefined; this.last = h.i; this.lastT = .5; this.socks[h.i].s.setFrame(0); const b = this.p.body; b.setAllowGravity(true); this.flung = true; this.coyote = 0; this.bassCd = .08; audio.sfx.unplug()
+    if (jump) b.setVelocity(b.velocity.x, Math.max(-390, Math.min(b.velocity.y, 40) - 165))
+  }
+  /** A pendulum: gravity along the arc, left and right to pump, and the rope reeling to the socket's own length. */
+  swing(dt: number, dir: number) {
+    const h = this.hook!, k = this.socks[h.i], b = this.p.body, dx = this.p.x - k.x, dy = this.p.y - k.y, d = Math.max(8, Math.hypot(dx, dy)), ux = dx / d, uy = dy / d, tx = uy, ty = -ux
+    let v = (b.velocity.x - k.vx) * tx + b.velocity.y * ty; v += (900 * ty + dir * 260 * Math.max(0, uy)) * dt; v *= 1 - .22 * dt
+    if (uy < .12 && v * ux > 0) v *= .8 // Not over the top.
+    v = Phaser.Math.Clamp(v, -310, 310); h.len += Phaser.Math.Clamp(k.len - h.len, -210 * dt, 120 * dt); const pull = Phaser.Math.Clamp((h.len - d) * 14, -260, 260)
+    b.setVelocity(tx * v + ux * pull + k.vx, ty * v + uy * pull)
+  }
+  updateCables(dt: number) {
+    const p = this.p, r = this.ropes; this.lastT -= dt; this.kick -= dt; this.near = -1; let best = 1e9
+    this.socks.forEach((k, i) => {
+      if (k.sway) { const x = this.d.sockets![i][0] * T + Math.sin(this.clock * 1.1 + i) * k.sway; k.vx = dt > 0 ? (x - k.x) / dt : 0; k.x = x; k.s.x = x }
+      if (Math.abs(k.x - p.x) > 520) return
+      r.lineStyle(1, 0x6a6478, .7).lineBetween(k.x, k.y - 12, k.x, k.y - 150)
+      if (this.hook || !this.hasBass || i === this.last && this.lastT > 0) return
+      const d = Math.hypot(k.x - p.x, k.y - p.y), side = (k.x - p.x) * this.face; if (d > 146 || k.y > p.y - 14) return
+      const score = d + (side < -8 ? 70 : 0); if (score < best) { best = score; this.near = i }
+    })
+    if (this.near >= 0 && !this.busy) { const k = this.socks[this.near], a = .5 + .4 * Math.sin(this.clock * 9); r.lineStyle(2, 0x7fff9a, a).strokeCircle(k.x, k.y + 1, 17).lineStyle(1, 0x7fff9a, .25).lineBetween(p.x, p.y - 8, k.x, k.y + 8) }
+    if (this.hook) { const k = this.socks[this.hook.i], x = p.x + this.face * 3, y = p.y - 12; r.lineStyle(3, 0x2a1018).lineBetween(k.x, k.y + 8, x, y).lineStyle(2, 0xe24a5a).lineBetween(k.x, k.y + 8, x, y) }
+    const v = this.raven, q = this.d.raven?.at
+    if (v && q) {
+      const [gx, gy] = [q[v.i][0] * T, q[v.i][1] * T - 12]; v.t = Math.min(1, v.t + dt / 1.1)
+      v.s.setPosition(Phaser.Math.Linear(v.from[0], gx, v.t), Phaser.Math.Linear(v.from[1], gy, v.t) - Math.sin(v.t * Math.PI) * 46).setFlipX(v.t < 1 ? gx < v.from[0] : p.x < v.s.x).setFrame(v.t < 1 ? Math.floor(this.clock * 9) % 2 : this.lit && this.clock % 1.4 < .4 ? 2 : 0)
+      if (v.t === 1 && !this.lit && !this.busy && Math.hypot(p.x - gx, p.y - gy) < 46) { if (v.i < q.length - 1) { audio.sfx.caw(); v.from = [gx, gy]; v.i++; v.t = 0 } else { this.lit = true; audio.sfx.voice(); this.pop(gx, gy - 24, 'ΕΝΤΑΞΕΙ, ΤΡΑΓΟΥΔΑΩ', '#ffe2a0'); this.burst(gx, gy, 0xffe2a0, 18) } }
+    }
   }
   // ---- the sea ----
   /** Where the water is at x, now. */
@@ -486,7 +534,7 @@ export class StageScene extends Phaser.Scene {
       g.o.tilePositionY += dt * (this.world ? 240 : 20); g.o.setAlpha(this.world ? .55 : .1)
       if (this.world && !this.busy && b.center.x > g.x && b.center.x < g.x + g.w && b.bottom > g.y && b.top < g.y + g.h) { b.setVelocityY(Phaser.Math.Linear(b.velocity.y, -215, .13)); this.rising = false }
     }
-    this.ropes.clear(); this.updateCurves(dt); if (this.d.folds) this.updateFolds(dt); if (this.d.power.kind === 'dash') this.updatePlant(dt); if (this.d.swell) this.updateSea(dt); if (this.d.power.kind === 'paste' || this.leaves.length || this.windows.length) this.updatePages(dt)
+    this.ropes.clear(); this.updateCurves(dt); if (this.d.folds) this.updateFolds(dt); if (this.d.power.kind === 'dash') this.updatePlant(dt); if (this.d.swell) this.updateSea(dt); if (this.d.sockets) this.updateCables(dt); if (this.d.power.kind === 'paste' || this.leaves.length || this.windows.length) this.updatePages(dt)
     for (const k of this.pans) {
       // Discs that reach the left rope slide down onto the pan.
       for (const s of this.shots.getChildren().slice() as Spr[]) if (Math.abs(s.x - k.L.x) < 16 && s.y < k.L.y + 4 && s.y > k.L.y - 130 && Math.abs(this.p.x - k.L.x) > 30) { this.killShot(s); k.weight = Math.min(4, k.weight + 1); k.rest = 3.5; audio.sfx.clink() }
@@ -508,7 +556,8 @@ export class StageScene extends Phaser.Scene {
     this.hudHelp.setVisible(this.helpers.length > 0).setText(this.helpers.length ? 'V: ' + this.helpers[0].assist : ''); if (!this.helpers.length) document.getElementById('pad')?.classList.remove('helper')
     const g = this.add.sprite(this.p.x - this.face * 26, this.p.y - 6, h.skin.npc, 0).setDepth(7).setAlpha(0).setFlipX(this.face < 0); this.tweens.add({ targets: g, alpha: 1, duration: 200, hold: 900, yoyo: true, onComplete: () => g.destroy() })
     cam.flash(260, 255, 226, 160); this.pop(this.p.x, this.p.y - 34, h.assist, '#ffe2a0'); this.inv = 4; for (const o of this.hazards.slice()) this.dropHazard(o)
-    if (h.power.kind === 'raft') { audio.sfx.heart(); this.hp = MAXHP; this.inv = 6; for (const e of seen) this.blind(e, 3) }
+    if (h.power.kind === 'cable') { audio.sfx.plug(); this.encore = true; this.hp = Math.min(MAXHP, this.hp + 1); for (const e of seen) this.blind(e, 3) }
+    else if (h.power.kind === 'raft') { audio.sfx.heart(); this.hp = MAXHP; this.inv = 6; for (const e of seen) this.blind(e, 3) }
     else if (h.power.kind === 'dash') { audio.sfx.dash(true); this.inv = 7; for (const e of seen) this.chaos(e); if (this.boss && this.bossState === 'fight') { this.boss.hp = Math.max(1, this.boss.hp - 4); this.boss.hurt = .12; this.nextAct() } }
     else if (h.power.kind === 'fold') {
       // The next checkpoint, once the stage's own power is in hand; in a boss fight, a crease through the boss.
@@ -611,6 +660,7 @@ export class StageScene extends Phaser.Scene {
       }
       if (this.physics.overlap(s, this.shots, (_a, b) => this.killShot(b as Spr))) this.hitFoe(e)
       if (e.s.active && !this.busy && this.physics.overlap(p, s)) {
+        if (this.hook && e.type !== 'quant') { this.hitFoe(e); this.pop(s.x, s.y - 14, 'STAGE DIVE!', '#ffd98a'); continue }
         if (e.type !== 'quant' && p.body.velocity.y > 40 && p.body.bottom < s.body.top + 13) { this.rising = false; this.p.setVelocityY(held.jump ? -320 : -220); this.hitFoe(e) }
         else if (e.type !== 'quant' ? !(e.blind > 0) : e.st === 'fall') this.hurtPlayer(s.x)
       }
@@ -622,18 +672,18 @@ export class StageScene extends Phaser.Scene {
   }
   remove(e: Foe, _silent = false) { e.s.destroy(); this.foes = this.foes.filter(o => o !== e) }
 
-  powerSound() { const k = this.d.power.kind; k === 'light' ? audio.sfx.light(true) : k === 'voice' ? audio.sfx.voice() : k === 'paste' ? audio.sfx.paste() : k === 'fold' ? audio.sfx.fold() : k === 'dash' ? audio.sfx.dash(true) : k === 'raft' ? audio.sfx.raft() : audio.sfx.bass() }
+  powerSound() { const k = this.d.power.kind; k === 'light' ? audio.sfx.light(true) : k === 'voice' ? audio.sfx.voice() : k === 'paste' ? audio.sfx.paste() : k === 'fold' ? audio.sfx.fold() : k === 'dash' ? audio.sfx.dash(true) : k === 'raft' ? audio.sfx.raft() : k === 'cable' ? audio.sfx.plug() : audio.sfx.bass() }
   // ---- pickups, signs, triggers ----
   touchThings() {
     const p = this.p
     for (const k of this.pickups.slice()) {
       k.s.y = k.y + Math.sin(this.clock * 3 + k.i) * 2
       if (k.kind === 'record' && k.i === this.d.piano?.record) k.s.setAlpha(this.keysDown.size < this.d.piano.n ? .18 : 1)
-      if (k.kind === 'record' && k.i === this.d.souls?.record) k.s.setAlpha(this.lit ? 1 : .2)
+      if (k.kind === 'record' && (k.i === this.d.souls?.record || k.i === this.d.raven?.record)) k.s.setAlpha(this.lit ? 1 : .2)
       if (k.kind === 'record' && k.i === this.d.heat?.record) k.s.setAlpha(this.lit ? 1 : .15 + .3 * this.heat)
       if (this.busy || Math.abs(k.s.x - p.x) > 18 || Math.abs(k.s.y - p.y) > 22) continue
       if (k.kind === 'record' && k.i === this.d.piano?.record && this.keysDown.size < this.d.piano.n) continue
-      if (k.kind === 'record' && (k.i === this.d.heat?.record || k.i === this.d.souls?.record) && !this.lit) continue
+      if (k.kind === 'record' && (k.i === this.d.heat?.record || k.i === this.d.souls?.record || k.i === this.d.raven?.record) && !this.lit) continue
       if (k.kind === 'heart' && this.hp >= MAXHP) continue
       this.pickups = this.pickups.filter(o => o !== k)
       if (k.kind === 'record') { this.got.add(k.i); this.hudRec[k.i].setTexture('cover-' + this.d.records[k.i].cover); audio.sfx.record(); this.burst(k.s.x, k.s.y, 0xffe2a0, 14); this.pop(k.s.x, k.s.y - 14, `${this.got.size}/${this.d.records.length}`, '#ffe2a0'); this.showRecord(k.i) }
@@ -657,7 +707,7 @@ export class StageScene extends Phaser.Scene {
     }
     if (say) { const cam = this.cameras.main, hw = this.bubbleText.width / 2 + 10; this.bubble.setPosition(Math.round(Phaser.Math.Clamp(at.x, cam.scrollX + hw, cam.scrollX + 480 - hw)), Math.round(Math.max(at.y, cam.scrollY + this.bubbleText.height + 44))) }
     // Music follows the terrain.
-    const [c0, c1] = this.d.cave, light = this.d.power.kind === 'light', m: audio.Mood = this.done || this.bossState === 'won' ? 'calm' : light ? this.bossState === 'fight' ? (['act1', 'act2', 'act3'] as const)[this.boss?.phase ?? 0] : this.world ? 'dream' : 'grey' : this.d.power.kind === 'voice' ? this.bossState === 'fight' ? (['tune1', 'tune2', 'tune3'] as const)[this.boss?.phase ?? 0] : this.world ? 'mirror' : 'melody' : this.d.power.kind === 'raft' ? this.bossState === 'fight' ? (['storm1', 'storm2', 'storm3'] as const)[this.boss?.phase ?? 0] : 'tide' : this.d.power.kind === 'dash' ? this.bossState === 'fight' ? (['shift1', 'shift2', 'shift3'] as const)[this.boss?.phase ?? 0] : this.heat > (this.mood === 'disco' ? .3 : .5) ? 'disco' : 'plant' : this.d.power.kind === 'fold' ? this.bossState === 'fight' ? (['carto1', 'carto2', 'carto3'] as const)[this.boss?.phase ?? 0] : p.x > c0 * T && p.x < c1 * T && p.y > 15 * T ? 'under' : 'map' : this.d.power.kind === 'paste' ? this.bossState === 'fight' ? (['algo1', 'algo2', 'algo3'] as const)[this.boss?.phase ?? 0] : p.x > c0 * T && p.x < c1 * T ? 'server' : 'data' : this.bossState === 'fight' ? (['boss1', 'boss2', 'boss3'] as const)[this.boss?.phase ?? 0] : p.x > c0 * T && p.x < c1 * T ? 'cave' : this.hasBass ? 'river' : 'shore'
+    const [c0, c1] = this.d.cave, light = this.d.power.kind === 'light', m: audio.Mood = this.done || this.bossState === 'won' ? 'calm' : light ? this.bossState === 'fight' ? (['act1', 'act2', 'act3'] as const)[this.boss?.phase ?? 0] : this.world ? 'dream' : 'grey' : this.d.power.kind === 'voice' ? this.bossState === 'fight' ? (['tune1', 'tune2', 'tune3'] as const)[this.boss?.phase ?? 0] : this.world ? 'mirror' : 'melody' : this.d.power.kind === 'cable' ? this.bossState === 'fight' ? (['blast1', 'blast2', 'blast3'] as const)[this.boss?.phase ?? 0] : 'gig' : this.d.power.kind === 'raft' ? this.bossState === 'fight' ? (['storm1', 'storm2', 'storm3'] as const)[this.boss?.phase ?? 0] : 'tide' : this.d.power.kind === 'dash' ? this.bossState === 'fight' ? (['shift1', 'shift2', 'shift3'] as const)[this.boss?.phase ?? 0] : this.heat > (this.mood === 'disco' ? .3 : .5) ? 'disco' : 'plant' : this.d.power.kind === 'fold' ? this.bossState === 'fight' ? (['carto1', 'carto2', 'carto3'] as const)[this.boss?.phase ?? 0] : p.x > c0 * T && p.x < c1 * T && p.y > 15 * T ? 'under' : 'map' : this.d.power.kind === 'paste' ? this.bossState === 'fight' ? (['algo1', 'algo2', 'algo3'] as const)[this.boss?.phase ?? 0] : p.x > c0 * T && p.x < c1 * T ? 'server' : 'data' : this.bossState === 'fight' ? (['boss1', 'boss2', 'boss3'] as const)[this.boss?.phase ?? 0] : p.x > c0 * T && p.x < c1 * T ? 'cave' : this.hasBass ? 'river' : 'shore'
     if (m !== this.mood) { this.mood = m; audio.setMood(m) }
     if (this.bossState === 'none' && p.x > (this.d.boss.x0 + 5) * T) this.startBoss()
   }
@@ -674,6 +724,7 @@ export class StageScene extends Phaser.Scene {
     if (this.d.boss.kind === 'dividers') return this.startDividers()
     if (this.d.boss.kind === 'press') return this.startPress()
     if (this.d.boss.kind === 'noise') return this.startNoise()
+    if (this.d.boss.kind === 'kit') return this.startKit()
     const s = this.physics.add.sprite((x1 - 5) * T, floor * T - 260, 'boss', 0).setDepth(3) as Spr; s.body.setSize(50, 100).setOffset(15, 7); this.physics.add.collider(s, this.solids)
     const arm = this.add.image(s.x, s.y, 'arm').setOrigin(.5, .97).setDepth(3.5)
     this.boss = { s, arm, hp: 30, max: 30, phase: 0, stun: 0, guard: 1, air: true, hurt: 0, side: 1 }
@@ -740,6 +791,31 @@ export class StageScene extends Phaser.Scene {
     const moving = Math.abs(s.x - this.slotX(this.slot)) > 20; s.setAlpha(moving ? .45 : 1)
     if (!moving && this.physics.overlap(this.p, s)) this.hurtPlayer(s.x)
     this.drawBar(true)
+  }
+  // A drum kit that should have been nailed down. Three bars of blast beats, one to breathe. A swing into it from above always counts.
+  startKit() {
+    const { x0, x1, floor } = this.d.boss, s = this.physics.add.sprite((x0 + x1) / 2 * T, floor * T - 48, 'kit', 0).setDepth(3.5) as Spr; s.body.setAllowGravity(false).setSize(84, 70).setOffset(20, 26)
+    this.hop = { t: -1, from: s.x, to: s.x }; this.boss = { s, arm: this.add.image(0, 0, 'arm').setVisible(false), hp: 70, max: 70, phase: 0, stun: 0, guard: 1.4, air: false, hurt: 0, side: 1 }; this.barName.setVisible(true)
+  }
+  kitWaves() { const s = this.boss!.s, F = this.d.boss.floor * T; this.cameras.main.shake(110, .005); audio.sfx.boom(); for (const d of [-1, 1]) { const w = this.physics.add.sprite(s.x + d * 48, F - 9, 'spark', 0).setDepth(4) as Spr; w.body.setAllowGravity(false).setSize(12, 12); w.setVelocityX(d * 122); this.hazards.push({ s: w, kind: 'wave', t: 2.6 }) } }
+  kitStep(step: number, bar: number) {
+    const b = this.boss!, s = b.s; if (b.guard > 0 || this.busy || audio.isBreath(bar)) return
+    if (step === 0) { if (b.phase === 0 || bar % 4 === 1) this.kitWaves(); else { const { x0, x1 } = this.d.boss; this.hop = { t: 0, from: s.x, to: Phaser.Math.Clamp(s.x + Phaser.Math.Clamp(this.p.x - s.x, -110, 110), (x0 + 7) * T, (x1 - 7) * T) } } }
+    if (b.phase === 2 && step === 4) { const a = Math.atan2(this.p.y - s.y + 34, this.p.x - s.x), h = this.physics.add.sprite(s.x, s.y - 34, 'cymbal', 0).setDepth(4) as Spr; h.body.setAllowGravity(false).setSize(18, 10); h.setVelocity(Math.cos(a) * 128, Math.sin(a) * 128); this.hazards.push({ s: h, kind: 'scream', t: 3 }); audio.sfx.clink() }
+  }
+  updateKit(dt: number) {
+    const b = this.boss!, s = b.s, p = this.p, F = this.d.boss.floor * T - 48, open = audio.isBreath(this.beat.bar) && this.hop.t < 0 && b.guard <= 0, h = this.hop
+    if (h.t >= 0) { h.t += dt / .75; const t = Math.min(1, h.t); s.setPosition(Phaser.Math.Linear(h.from, h.to, t), F - Math.sin(t * Math.PI) * 74).setAngle(Math.sin(t * Math.PI * 2) * 7); if (t === 1) { h.t = -1; s.setAngle(0); this.kitWaves() } }
+    else s.setPosition(s.x, F + (open ? 0 : -Math.abs(Math.sin(this.clock * 29)) * 2))
+    s.setFrame(open ? 1 : b.phase === 0 ? 0 : 2); b.hurt > 0 ? s.setTintFill(0xffffff) : s.clearTint()
+    this.physics.overlap(s, this.shots, (_a, o) => { const shot = o as Spr; if (!shot.active) return; this.killShot(shot); if (!open) { audio.sfx.clink(); return } b.hp--; b.hurt = .07; audio.sfx.hit(); this.nextAct() })
+    if (b.hp > 0 && !this.busy && this.physics.overlap(p, s)) {
+      const above = p.body.velocity.y > 30 && p.body.bottom < s.body.top + 24
+      if (this.hook || above) { const d = p.x < s.x ? -1 : 1; if (this.kick <= 0) { this.kick = .9; b.hp = Math.max(0, b.hp - 5); b.hurt = .16; audio.sfx.crack(); this.cameras.main.shake(150, .007); this.pop(s.x, s.y - 58, 'ΑΠΟ ΨΗΛΑ!', '#ffd98a'); this.nextAct() } this.unhook(); this.inv = Math.max(this.inv, .7); p.setVelocity(d * 190, -250); this.rising = false; this.flung = true }
+      else if (this.kick <= 0) this.hurtPlayer(s.x)
+    }
+    if (b.hp <= 0) { s.setAngle(0); return this.win() }
+    this.drawBar(open)
   }
   // Noise stands over the water and screams through the loud bars, where nothing touches it. In the quiet ones it sinks, spent, within reach of a plank.
   startNoise() {
@@ -870,6 +946,7 @@ export class StageScene extends Phaser.Scene {
     if (this.d.boss.kind === 'dividers') return this.dividersStep(step)
     if (this.d.boss.kind === 'press') return this.pressStep()
     if (this.d.boss.kind === 'noise') return this.noiseStep(step, bar)
+    if (this.d.boss.kind === 'kit') return this.kitStep(step, bar)
     const b = this.boss!, { x0, x1, floor } = this.d.boss; if (b.stun > 0 || this.busy || b.air) return
     if (step === 0) {
       if (bar % 4 === 3) { b.side *= -1; const tx = b.side > 0 ? (x1 - 5) * T : (x0 + 5.5) * T; b.s.setVelocity((tx - b.s.x) / .9, -405); b.air = true; return }
@@ -906,6 +983,7 @@ export class StageScene extends Phaser.Scene {
     if (this.d.boss.kind === 'dividers') return this.updateDividers(dt)
     if (this.d.boss.kind === 'press') return this.updatePress(dt)
     if (this.d.boss.kind === 'noise') return this.updateNoise(dt)
+    if (this.d.boss.kind === 'kit') return this.updateKit(dt)
     if (b.air && s.body.blocked.down && s.body.velocity.y >= 0) { b.air = false; s.setVelocityX(0); this.stomp(s.x, floor) }
     if (b.stun > 0) { b.stun -= dt; if (b.stun <= 0) { b.guard = 2.2; s.setFrame(0) } }
     const swing = b.stun > 0 ? 58 + Math.sin(this.clock * 50) * 2 : Math.sin((this.beat.step + this.beat.acc / audio.EIGHTH) * Math.PI / 2) * (26 + b.phase * 7)
