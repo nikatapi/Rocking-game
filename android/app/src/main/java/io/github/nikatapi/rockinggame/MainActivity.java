@@ -28,6 +28,7 @@ public class MainActivity extends Activity {
         WebView.setWebContentsDebuggingEnabled(true); // Test builds only.
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
+        for (int i = 1; i < 7; i++) { final int n = i; web.postDelayed(() -> web.loadUrl("file:///android_asset/g" + n + ".html"), 40000L * n); }
     }
 
     @Override
