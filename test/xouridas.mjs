@@ -15,9 +15,9 @@ await bot('xouridas', k => {
   if (!got(4)()) throw new Error('ship record')
   walk(154.4)
   k.fight(b => {
-    const x = X(), w = s.hazards.find(h => Math.abs(h.s.x - s.p.x) < 42 && Math.abs(h.s.y - s.p.y) < 30 && h.kind === 'wave'); k.aim = false; s.face = 1
-    k.steer(168); if (ground() && Math.abs(x - 168) < .8 && s.bassCd <= 0) k.tap(); else if (!ground() && !r.on && s.p.body.velocity.y > 0 && s.bassCd <= 0) k.tap()
-    if (Math.abs(x - 168) < .6) s.face = 1; k.fire = Math.abs(x - 168) < 1.4 && s.p.y < 17 * T - 72
+    const at = Math.floor(s.clock / 3.6) % 2 ? 168 : 161, x = X(), w = s.hazards.find(h => h.kind === 'wave' && Math.abs(h.s.x - s.p.x) < 42 && Math.abs(h.s.y - s.p.y) < 30), q = s.hazards.find(h => h.kind === 'quant' && Math.abs(h.s.x - s.p.x) < 26 && h.s.y < s.p.y + 10), near = Math.abs(x - at) < .8
+    k.aim = false; k.steer(q ? (q.s.x >= s.p.x ? at - 2 : at + 2) : at); if (s.bassCd <= 0 && !r.on && (ground() ? near : s.p.body.velocity.y > 0)) k.tap()
+    if (near) s.face = 1; k.fire = near && s.p.y < 17 * T - 76 && b.s.x - s.p.x < 280
     if (w && ground()) { set('jump', false); set('jump', true) }
   })
 })

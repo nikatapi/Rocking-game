@@ -101,7 +101,7 @@ class Cape implements Rules {
   stop() { this.run = false; this.king.setVisible(false).setX(-300) }
   locked(i: number) { return i === 1 ? !this.won : false }
   /** Columns of rising air: x, half width, top and bottom in pixels. */
-  winds() { const w: [number, number, number, number][] = [[SIREN * T, 44, 7 * T, 23 * T], [118 * T, 20, 11 * T, 23 * T]]; if (this.s.clock % 3.2 < 2) w.push([DANCE[1] * T, 20, 8.6 * T, 24 * T]); BLOW.forEach(x => w.push([x * T, 20, 17 * T - 158, 17 * T])); return w }
+  winds() { const w: [number, number, number, number][] = [[SIREN * T, 44, 7 * T, 23 * T], [118 * T, 20, 11 * T, 23 * T]]; if (this.s.clock % 3.2 < 2) w.push([DANCE[1] * T, 20, 8.6 * T, 24 * T]); BLOW.forEach((x, i) => { if (Math.floor(this.s.clock / 3.6) % 2 === i) w.push([x * T, 20, 17 * T - 112, 17 * T]) }); return w }
   update(dt: number) {
     const { s } = this, p = s.p, v = p.body.velocity; if (this.stands() && v.y >= 0 || s.busy) this.on = false
     this.air.clear(); for (const [x, w, top, bot] of this.winds()) if (Math.abs(x - p.x) < 330) for (let i = 0; i < 9; i++) { const u = (s.clock * .8 + i / 9) % 1, y = bot - (bot - top) * u; this.air.fillStyle(0xffe8c8, .5 * (1 - u)).fillRect(x + Math.sin(i * 4 + u * 5) * w * .7, y, 2, 9) }
@@ -125,7 +125,7 @@ class Cape implements Rules {
   updateBoss(dt: number) {
     const f = this.f!, { s } = this, b = f.b, k = b.s, X = 183 * T + Math.sin(s.clock * .5) * 26, top = f.floor - 146; k.setVelocity(0, 0).setPosition(X, f.floor - 73).setFrame(f.state === 'slam' && f.t < .35 ? 1 : 0)
     // Only the face can be hurt, and it is higher than any jump: take the wind.
-    for (const o of s.shots.getChildren().slice() as Spr[]) if (o.active && Math.abs(o.x - X) < 32 && o.y > top - 8 && o.y < top + 78) { s.killShot(o); f.hit(3) }
+    for (const o of s.shots.getChildren().slice() as Spr[]) if (o.active && Math.abs(o.x - X) < 54 && o.y > top - 8 && o.y < top + 78) { s.killShot(o); f.hit(2) }
     f.tick(dt, false)
   }
 }
@@ -146,7 +146,7 @@ export const xouridas: StageData = {
   checkpoints: [[45.2, 17], [55.4, 17], [90.6, 17], [111, 17], [123.2, 17], [150.2, 17]],
   signs: [
     { x: 7.5, y: 17, text: 'Εικοστή δεύτερη στη λίστα. Σηκώνεται η αυλαία.' }, { x: 20.4, y: 17, text: 'Στον αέρα, άνοιξε τη ΜΠΕΡΤΑ. Ο άνεμος σε ανεβάζει.' }, { x: 57.4 - .6, y: 17, text: 'Στην αίθουσα του βασιλιά, τρέξε.' }, { x: 88.8 - 3, y: 17, text: 'Ένας από εσάς ξέφυγε.' },
-    { x: 91.4 - .2, y: 17, text: 'Μπαλέτο πάνω από την υδρορροή.' }, { x: 113 - 2.8, y: 17, text: 'Τα μπουντρούμια φωνάζουν. Έχουν και εξαερισμό.' }, { x: 125.6, y: 17, text: 'Στο κατάστρωμα, η ΜΠΕΡΤΑ γίνεται πανί.' }, { x: 155, y: 17, text: 'Το πρόσωπό του είναι ψηλά. Πάρε τον άνεμο.' },
+    { x: 91.4 - .2, y: 17, text: 'Μπαλέτο πάνω από την υδρορροή.' }, { x: 113 - 2.8, y: 17, text: 'Τα μπουντρούμια φωνάζουν. Έχουν και εξαερισμό.' }, { x: 125.6, y: 17, text: 'Στο κατάστρωμα, η ΜΠΕΡΤΑ γίνεται πανί.' }, { x: 155, y: 17, text: 'Το πρόσωπό του είναι ψηλά. Ο άνεμος αλλάζει θέση.' },
   ],
   // Verbatim from the profile's articles: the «10+1» on Savatage's title tracks, reviews and live reports.
   posters: [
