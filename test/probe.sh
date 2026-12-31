@@ -25,6 +25,5 @@ for y in range(h):
 print(f'picture at {sys.argv[1]}: {len(seen)} colours, brightness {total / max(1, n):.0f}')
 PY
 }
-adb logcat -c; adb install -r rocking-game.apk; adb shell am start -W -n $pkg/.MainActivity; sleep 14
-adb exec-out screencap -p > device-title.png; picture title; adb shell input tap 1200 500; sleep 8; adb exec-out screencap -p > device-hub.png; picture hub
-adb logcat -d | grep -oE 'rk:(raw|draw|gl|agent)[^"]*' ; adb logcat -d | grep -iE 'chromium.*(gl|gpu|error)' | cut -c1-220 | head -12; exit 0
+adb logcat -c; adb install -r rocking-game.apk; adb shell am start -W -n $pkg/.MainActivity; for i in 0 1 2 3 4 5 6 7; do sleep 9; adb exec-out screencap -p > device-v$i.png; picture v$i; done
+adb logcat -d | grep -oE 'rk:(raw|draw|gl)[^"]*' ; adb logcat -d | grep -iE 'chromium' | grep -v 'rk:' | cut -c1-260 | tail -12; exit 0

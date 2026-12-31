@@ -49,12 +49,7 @@ jobs:
       matrix:
         include:
           - { api: 34, gpu: swiftshader_indirect }
-          - { api: 34, gpu: swangle_indirect }
           - { api: 34, gpu: lavapipe }
-          - { api: 34, gpu: software }
-          - { api: 34, gpu: guest }
-          - { api: 30, gpu: swiftshader_indirect }
-          - { api: 33, gpu: swiftshader_indirect }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

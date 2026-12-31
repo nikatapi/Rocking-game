@@ -48,19 +48,23 @@ class Title extends Phaser.Scene {
   }
 }
 
+const V = Number(localStorage.getItem('v') ?? 0); localStorage.setItem('v', String(V + 1))
+const vs: [string, object][] = [['plain', {}], ['no stencil', { stencil: false }], ['no stencil no depth', { stencil: false, depth: false }], ['smooth', { pixelArt: false, antialias: true, antialiasGL: true }], ['one texture', { render: { maxTextures: 1, pixelArt: true } }], ['kept', { preserveDrawingBuffer: true }], ['opaque', { transparent: true }], ['canvas', { type: Phaser.CANVAS }]]
+if (V === 0) for (const o of [{}, { stencil: true }, { stencil: true, antialias: false }, { stencil: true, antialias: false, depth: false }, { antialias: false }, { alpha: false, antialias: false }, { alpha: false, stencil: true, antialias: false }]) { const c = document.createElement('canvas'); c.width = 480; c.height = 270; const g = c.getContext('webgl', o), q = new Uint8Array(4); if (g) { g.clearColor(1, 0, 0, 1); g.clear(g.COLOR_BUFFER_BIT); g.readPixels(9, 9, 1, 1, g.RGBA, g.UNSIGNED_BYTE, q); console.info(`rk:raw ${JSON.stringify(o)} reads ${[...q]} state ${g.checkFramebufferStatus(g.FRAMEBUFFER)} error ${g.getError()}`) } }
+setTimeout(() => { if (V < vs.length - 1) location.reload() }, 9000)
 const game = new Phaser.Game({
   type: Phaser.AUTO, parent: 'game', width: 480, height: 270, pixelArt: true, roundPixels: true, backgroundColor: '#0b1218',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   physics: { default: 'arcade', arcade: { gravity: { x: 0, y: 900 }, debug: false } },
-  scene: [Boot, Title, HubScene, StageScene],
-})
+  scene: [Boot, Title, HubScene, StageScene], ...(vs[V] ?? vs[0])[1],
+} as Phaser.Types.Core.GameConfig)
 bindInput(audio.unlock); watchButtons('right', 'up', 'bass')
 // For the Android check: what draws the game, whether it was ever cut off, and whether the picture has anything in it.
 game.canvas?.addEventListener('webglcontextlost', () => console.info('rk:gl lost')); game.canvas?.addEventListener('webglcontextrestored', () => console.info('rk:gl restored'))
 let told = ''
 setInterval(() => {
   const r = game.renderer as Phaser.Renderer.WebGL.WebGLRenderer, gl = r?.gl, now = (['title', 'hub', 'stage'].find(k => game.scene.isActive(k)) ?? ''); if (!now || now === told) return; told = now
-  const say = (c: string) => console.info(`rk:draw ${now} ${r.type === Phaser.WEBGL ? 'webgl' : 'canvas'} units ${r.maxTextures ?? 0} fps ${Math.round(game.loop.actualFps)} error ${gl ? gl.getError() : 0} lost ${gl ? gl.isContextLost() : false} pixels ${c}`)
+  const say = (c: string) => console.info(`rk:draw [${vs[V]?.[0]}] ${JSON.stringify(gl?.getContextAttributes?.() ?? {})} ${now} ${r.type === Phaser.WEBGL ? 'webgl' : 'canvas'} units ${r.maxTextures ?? 0} fps ${Math.round(game.loop.actualFps)} error ${gl ? gl.getError() : 0} lost ${gl ? gl.isContextLost() : false} pixels ${c}`)
   const got: string[] = [], at = [[240, 60], [100, 200], [380, 135]], next = () => { const q = at[got.length]; q ? r.snapshotPixel(q[0], q[1], c => { got.push((c as Phaser.Display.Color).rgba); setTimeout(next, 60) }) : say(got.join(' ')) }; setTimeout(next, 1500)
 }, 1000)
 addEventListener('visibilitychange', () => {
@@ -72,5 +76,3 @@ const back = () => { if (game.scene.isActive('stage')) { press('pause'); release
 /** For the tests in test/: straight into stage n, skipping the newsroom. */
 const play = (n: number) => game.scene.getScenes(true)[0].scene.start('stage', STAGES[n])
 ;(window as any).__rk = { game, held, press, release, back, play, stages: STAGES }
-
-{ const c = document.createElement('canvas'), g = c.getContext('webgl'), q = new Uint8Array(4); if (g) { g.clearColor(1, 0, 0, 1); g.clear(g.COLOR_BUFFER_BIT); g.readPixels(1, 1, 1, 1, g.RGBA, g.UNSIGNED_BYTE, q); const e = g.getExtension('WEBGL_debug_renderer_info'); console.info(`rk:raw red reads ${[...q]} error ${g.getError()} on ${e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : '?'}`) } else console.info('rk:raw none'); console.info('rk:agent ' + navigator.userAgent.slice(-60)) }
