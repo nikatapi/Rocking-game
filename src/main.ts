@@ -63,4 +63,4 @@ addEventListener('visibilitychange', () => {
 const back = () => { if (game.scene.isActive('stage')) { press('pause'); release('pause'); return 1 } if (game.scene.isActive('hub')) { (game.scene.getScene('hub') as HubScene).back(); return 1 } return 0 }
 /** For the tests in test/: straight into stage n, skipping the newsroom. */
 const play = (n: number) => game.scene.getScenes(true)[0].scene.start('stage', STAGES[n])
-;(window as any).__rk = { game, held, press, release, back, play }
+;(window as any).__rk = { game, held, press, release, back, play, stages: STAGES }

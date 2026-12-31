@@ -5,7 +5,7 @@ export interface StageData {
   /** Texture names and wording that differ per stage. */
   skin: {
     walker: string; gull: string; quant: string; heavy: string; npc: string; power: string; terrain: 'basalt' | 'theatre' | 'chalk' | 'circuit' | 'parchment' | 'plant' | 'reef' | 'venue' | 'own'
-    sky: string; far: string; mid: string; sea: string; wall?: string; clouds?: string; popup?: string; cog?: string; heal?: string; cloudTint: number; rain: boolean
+    sky: string; far: string; mid: string; sea: string; wall?: string; clouds?: string; popup?: string; cog?: string; block?: string; heal?: string; cloudTint: number; rain: boolean
   }
   /** bass: shockwave. light: switches between the grey world (0) and the dream (1). voice: turns every curve upside down. paste: drops a page to stand on, two per jump. fold: joins the two creases of a pair. dash: a burst nothing can touch, recharged at once when it starts on the beat. raft: throws a plank on the water to ride and steer. cable: plugs into the nearest socket overhead and swings from it. */
   power: { kind: 'bass' | 'light' | 'voice' | 'paste' | 'fold' | 'dash' | 'raft' | 'cable' | 'own'; button: string; found: string }

@@ -7,7 +7,7 @@ import type { Rules } from './mod'
 import { label } from './ui'
 import { STAGES, complete, saveStage } from '../stages'
 
-type Spr = Phaser.Types.Physics.Arcade.SpriteWithDynamicBody
+export type Spr = Phaser.Types.Physics.Arcade.SpriteWithDynamicBody
 export interface Foe { s: Spr; type: string; hp: number; x0: number; y0: number; dir: number; st: string; t: number; hurt: number; blind: number; mirror?: string }
 interface River { d: StageData['rivers'][0]; head: Spr; col: Phaser.GameObjects.TileSprite; st: 'rest' | 'go' | 'hold' | 'back'; t: number; line: number }
 interface Die { s: Spr; x: number; y: number; st: 'rest' | 'crumble' | 'gone'; t: number; on: boolean }
@@ -74,7 +74,7 @@ export class StageScene extends Phaser.Scene {
     // Ceilings extend upward so nobody walks on top of the cave.
     for (const [x, y, w, h] of d.solids) y === 0 ? zone(this.solids, x, -20, w, h + 20) : zone(this.solids, x, y, w, h)
     for (const [x, y, w] of d.slabs) { const b = zone(this.slabs, x, y, w, .5); b.checkCollision.down = b.checkCollision.left = b.checkCollision.right = false }
-    for (const [x, y, w, h] of d.breaks) for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) { const s = this.breaks.create((x + i) * T + 8, (y + j) * T + 8, 'block') as Phaser.GameObjects.Sprite; s.setDepth(1) }
+    for (const [x, y, w, h] of d.breaks) for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) { const s = this.breaks.create((x + i) * T + 8, (y + j) * T + 8, d.skin.block ?? 'block') as Phaser.GameObjects.Sprite; s.setDepth(1) }
 
     // Pieces that exist in one world only
     const planks = this.physics.add.staticGroup(), walls = this.physics.add.staticGroup()
