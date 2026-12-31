@@ -19,7 +19,7 @@ android {
 }
 
 def web = tasks.register('copyWeb', Copy) {
-    from('../../dist') { include 'index.html' }
+    from('../../dist') { include '*.html' }
     into "$buildDir/web"
     doFirst { if (!file('../../dist/index.html').exists()) throw new GradleException('Run "npm run build" first') }
 }
