@@ -1,7 +1,7 @@
 import Phaser from 'phaser'
 import '@fontsource/press-start-2p/greek.css'
 import '@fontsource/press-start-2p/latin.css'
-import { bindInput, held, press, release, pressed, clearPresses } from './engine/input'
+import { isTouch, bindInput, held, press, release, pressed, clearPresses } from './engine/input'
 import * as audio from './engine/audio'
 import { makeBackdrops, makeSprites } from './engine/art'
 import { StageScene } from './engine/StageScene'
@@ -31,7 +31,7 @@ class Title extends Phaser.Scene {
     this.add.rectangle(0, 0, 480, 270, 0x0b1218, .42).setOrigin(0)
     label(this, 240, 34, 'Η ΚΛΕΜΜΕΝΗ ΛΙΣΤΑ', 24, '#ffe2a0').setOrigin(.5, 0).setShadow(3, 3, '#a83a3a', 0)
     label(this, 240, 72, 'Παραμονές Πρωτοχρονιάς. Το Top 30 της σύνταξης εξαφανίστηκε, μαζί με τους συντάκτες που το ψήφισαν. Σε στέλνουν να τους βρεις έναν έναν.', 8, '#f3e9d2', 400).setOrigin(.5, 0)
-    const touch = matchMedia('(pointer:coarse)').matches
+    const touch = isTouch()
     label(this, 240, 186, touch ? 'Παίξε με τα κουμπιά στην οθόνη' : 'Κίνηση: βέλη ή A/D     Άλμα: Space ή Z\nΔίσκος: X ή J     Δύναμη: C ή K\nΒοηθός: V     Παύση: P     Ήχος: M', 8, '#c9dcd8').setOrigin(.5, 0).setAlign('center')
     const go = label(this, 240, 238, touch ? 'ΑΓΓΙΞΕ ΓΙΑ ΝΑ ΞΕΚΙΝΗΣΕΙΣ' : 'ΠΑΤΑ SPACE ΓΙΑ ΝΑ ΞΕΚΙΝΗΣΕΙΣ', 8, '#ffd98a').setOrigin(.5, 0)
     this.tweens.add({ targets: go, alpha: .25, duration: 600, yoyo: true, repeat: -1 })

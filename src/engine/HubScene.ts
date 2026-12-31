@@ -3,7 +3,7 @@ import type { StageData } from '../stages/types'
 import { STAGES, complete, progress } from '../stages'
 import { Pen, hash } from './art'
 import * as audio from './audio'
-import { clearPresses, held, pressed } from './input'
+import { isTouch, clearPresses, held, pressed } from './input'
 import { label } from './ui'
 
 type Spr = Phaser.Types.Physics.Arcade.SpriteWithDynamicBody
@@ -48,7 +48,7 @@ export class HubScene extends Phaser.Scene {
   create({ from }: { from?: string } = {}) {
     console.info('rk:hub') // test/device.sh waits for this
     Object.assign(this, { clock: 0, near: -1, leaving: false, face: 1, coyote: 0, buffer: 0, rising: false, fars: [], crew: [] })
-    this.touch = matchMedia('(pointer:coarse)').matches
+    this.touch = isTouch()
     clearPresses(); audio.setMood('hub'); this.beat.reset()
     const save = progress(), n = STAGES.length, W = LOBBY + n * BAY + SHUT, cleared = STAGES.filter(d => save[d.id]?.cleared).length
     this.physics.world.setBounds(0, -100, W, 500); this.cameras.main.setBounds(0, 0, W, 270).setRoundPixels(true)

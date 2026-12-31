@@ -19,7 +19,11 @@ async function desktop() {
   await p.evaluate(() => { window.__rk.game.scene.getScene('stage').boss.phase = 2 }); await p.waitForTimeout(2500); console.log('boss free', await level(p)); await p.screenshot({ path: 'test/shots/rt-boss3.png' })
   await p.evaluate(() => { window.__rk.game.scene.getScene('stage').boss.hp = 0 }); await p.waitForTimeout(3600); await p.screenshot({ path: 'test/shots/rt-rescue.png' })
   await p.waitForFunction(() => window.__rk.game.scene.getScene('stage').done, null, { timeout: 15000 }); await p.keyboard.press('Space'); await p.waitForTimeout(500); const back = await p.evaluate(() => window.__rk.game.scene.isActive('hub')); console.log('back to newsroom', back); if (!back) errors.push('no return to newsroom')
-  await p.evaluate(() => window.__rk.play(0)); await p.waitForTimeout(800); const again = await p.evaluate(() => { const s = window.__rk.game.scene.getScene('stage'); return window.__rk.game.scene.isActive('stage') && s.clock < 3 && s.hp === 5 && s.got.size === 0 && !s.boss && s.foes.length === s.d.enemies.length }); console.log('replay ok', again); if (!again) errors.push('replay broken')
+  // Looked at from inside the page on the first frames after the restart: the driver's own waits stretch on a busy machine.
+  const again = await p.evaluate(() => new Promise(done => {
+    const g = window.__rk.game.scene, s = g.getScene('stage'), was = s.clock, t = performance.now(); window.__rk.play(0)
+    const look = () => { if (g.isActive('stage') && s.clock < was && s.clock > 0) done(s.clock < 1 && s.hp === 5 && s.got.size === 0 && !s.boss && !s.done && s.foes.length === s.d.enemies.length); else if (performance.now() - t > 15000) done(false); else requestAnimationFrame(look) }; requestAnimationFrame(look)
+  })); console.log('replay ok', again); if (!again) errors.push('replay broken')
 }
 async function phone(o) {
   const c = await b.newContext({ ...pw.devices[o] }), p = await c.newPage(); p.on('pageerror', e => errors.push(e.message)); await p.goto(url); await p.waitForFunction(() => window.__rk?.game.scene.isActive('title')); await p.waitForTimeout(300)

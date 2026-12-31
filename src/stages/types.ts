@@ -2,11 +2,11 @@
 export interface StageData {
   /** Texture names and wording that differ per stage. */
   skin: {
-    walker: string; gull: string; quant: string; heavy: string; npc: string; power: string; terrain: 'basalt' | 'theatre' | 'chalk' | 'circuit' | 'parchment' | 'plant'
-    sky: string; far: string; mid: string; sea: string; wall?: string; clouds?: string; popup?: string; cloudTint: number; rain: boolean
+    walker: string; gull: string; quant: string; heavy: string; npc: string; power: string; terrain: 'basalt' | 'theatre' | 'chalk' | 'circuit' | 'parchment' | 'plant' | 'reef'
+    sky: string; far: string; mid: string; sea: string; wall?: string; clouds?: string; popup?: string; heal?: string; cloudTint: number; rain: boolean
   }
-  /** bass: shockwave. light: switches between the grey world (0) and the dream (1). voice: turns every curve upside down. paste: drops a page to stand on, two per jump. fold: joins the two creases of a pair. dash: a burst nothing can touch, recharged at once when it starts on the beat. */
-  power: { kind: 'bass' | 'light' | 'voice' | 'paste' | 'fold' | 'dash'; button: string; found: string }
+  /** bass: shockwave. light: switches between the grey world (0) and the dream (1). voice: turns every curve upside down. paste: drops a page to stand on, two per jump. fold: joins the two creases of a pair. dash: a burst nothing can touch, recharged at once when it starts on the beat. raft: throws a plank on the water to ride and steer. */
+  power: { kind: 'bass' | 'light' | 'voice' | 'paste' | 'fold' | 'dash' | 'raft'; button: string; found: string }
   /** What other stages gain once all five records here are found. */
   assist: string
   /** x, y, w, world. One-way ledges that exist in one world only. */
@@ -35,6 +35,16 @@ export interface StageData {
   wheels?: { x: number; y: number; r: number; n: number }[]
   /** This record appears once enough dashes on the beat have lit the place up. */
   heat?: { record: number }
+  /** Rows of the sea's surface in the quiet and the loud half of the tune's eight bars. */
+  swell?: { calm: number; loud: number }
+  /** Castaways adrift at these columns; the given record appears once all are picked up. */
+  souls?: { record: number; at: number[] }
+  /** x, y0, y1, phase 0-1. Big drops that fall over and over. */
+  tears?: [number, number, number, number][]
+  /** Between these columns two shadows repeat the player's moves a little later, and hurt on contact. */
+  shades?: { x0: number; x1: number }
+  /** Heading over the records on the result screen, when they are not the five defining ones. */
+  five?: string
   /** x, y. Numbered drums that throw the player up. */
   drums?: [number, number][]
   /** x, y, w, h. Updrafts, dream world only. */
@@ -68,6 +78,6 @@ export interface StageData {
   carvings: { x: number; y: number; text: string }[]
   cave: [number, number]
   bass: [number, number]
-  boss: { x0: number; x1: number; floor: number; name: string; kind: 'metronome' | 'prompter' | 'tuner' | 'algorithm' | 'dividers' | 'press'; acts: [string, string] }
+  boss: { x0: number; x1: number; floor: number; name: string; kind: 'metronome' | 'prompter' | 'tuner' | 'algorithm' | 'dividers' | 'press' | 'noise'; acts: [string, string] }
   ending: string[]
 }

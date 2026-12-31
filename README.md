@@ -1,6 +1,6 @@
 # Rocking-game
 
-Side-scroller based on the Rocking.gr editorial team: one short stage per editor. Stages so far: Αντώνης Καλαμούτσος (Atlantic coast, bass), Χρήστος Καραδημήτρης (Theatre of Dreams, light that switches between two worlds), Βλάσης Λέττας (graph-paper forest, an off-key voice that turns every curve upside down), Αντώνης Μαρίνης (inside a computer, booklet pages that become platforms and block beams), Μάνος Κορνηλάκης - Ορφανουδάκης (a storybook map that folds, joining two distant creases) and Αντώνης Αντωνιάδης (a factory that turns into a disco, a dance step that recharges on the beat).
+Side-scroller based on the Rocking.gr editorial team: one short stage per editor. Stages so far: Αντώνης Καλαμούτσος (Atlantic coast, bass), Χρήστος Καραδημήτρης (Theatre of Dreams, light that switches between two worlds), Βλάσης Λέττας (graph-paper forest, an off-key voice that turns every curve upside down), Αντώνης Μαρίνης (inside a computer, booklet pages that become platforms and block beams), Μάνος Κορνηλάκης - Ορφανουδάκης (a storybook map that folds, joining two distant creases), Αντώνης Αντωνιάδης (a factory that turns into a disco, a dance step that recharges on the beat) and Ειρήνη Τάτση (a sea that rises and falls with the quiet and loud bars, a plank to ride).
 
 The title opens a newsroom you walk through: one door per editor, with the records found and the editors already back on show.
 

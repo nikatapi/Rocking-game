@@ -14,7 +14,12 @@ export function pressed(k: Key) { return queue.delete(k) }
 export function clearPresses() { queue.clear() }
 export function releaseAll() { for (const k of Object.keys(held) as Key[]) held[k] = false; queue.clear() }
 
+/** Fingers are in play. Some devices with a pen or mouse call that their main pointer, so a real touch also counts. */
+export const isTouch = () => document.documentElement.classList.contains('touch')
 export function bindInput(onGesture: () => void) {
+  const fingers = () => { if (isTouch()) return; document.documentElement.classList.add('touch'); dispatchEvent(new Event('resize')) }
+  if (matchMedia('(pointer:coarse)').matches || /Android/.test(navigator.userAgent) && navigator.maxTouchPoints > 0) fingers()
+  addEventListener('pointerdown', e => { if (e.pointerType === 'touch') fingers() }, true)
   addEventListener('keydown', e => {
     onGesture()
     const k = map[e.code]; if (!k || e.ctrlKey || e.metaKey) return
