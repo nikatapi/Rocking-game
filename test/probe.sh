@@ -27,7 +27,7 @@ PY
 }
 adb logcat -c; (adb logcat > all.log &) ; adb shell settings put secure immersive_mode_confirmations confirmed; adb install -r rocking-game.apk; adb shell am start -W -n $pkg/.MainActivity
 adb shell am force-stop $pkg
-for i in $(seq 1 7); do for v in index soft old; do
+for i in $(seq 1 2); do for v in index cd4 bc5 nopad oldpad noresize notouch layer; do
   adb shell am force-stop $pkg; sleep 1; n=$(grep -c rk:title all.log); adb shell am start -n $pkg/.MainActivity -e page $v >/dev/null
   for k in $(seq 40); do [ "$(grep -c rk:title all.log)" -gt "$n" ] && break; sleep 1; done; sleep 4; echo "try $i $v"; picture $v
 done; done
