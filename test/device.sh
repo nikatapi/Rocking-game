@@ -57,9 +57,11 @@ for n in 1 2 3; do
   if ! grep mCurrentFocus <<<"$now" | grep -q "$pkg"; then echo "Another window is on top, closing it"; adb shell settings put global hide_error_dialogs 1; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; sleep 2; fi
 done
 [ -n "$started" ] || fail "The door button never started the stage"
-sleep 5
-adb exec-out screencap -p > device-2-start.png
-read -r x y < <(button right); adb shell input swipe $x $y $x $y 2500; sleep 1
+# The stage logs its name before it loads, which takes the emulator's software renderer many seconds.
+seen playing 60 || { state; fail "The stage never started running"; }
+sleep 1; adb exec-out screencap -p > device-2-start.png
+read -r x y < <(button right); adb shell input swipe $x $y $x $y 2500; seen ran 10 || { state; fail "The right arrow did not move the player in the stage"; }
+adb logcat -d | grep -E 'rk:(stage|playing|ran)' | cut -c1-90; sleep 1
 adb exec-out screencap -p > device-3-ran.png
 adb shell input keyevent BACK; sleep 1; adb exec-out screencap -p > device-4-paused.png
 adb shell pidof $pkg || fail "App is no longer running"
