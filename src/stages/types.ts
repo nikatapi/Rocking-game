@@ -1,12 +1,14 @@
+import type { Mod } from '../engine/mod'
+
 /** All positions are in 16px tiles. A stage is data only; the engine never names an editor. */
 export interface StageData {
   /** Texture names and wording that differ per stage. */
   skin: {
-    walker: string; gull: string; quant: string; heavy: string; npc: string; power: string; terrain: 'basalt' | 'theatre' | 'chalk' | 'circuit' | 'parchment' | 'plant' | 'reef' | 'venue'
-    sky: string; far: string; mid: string; sea: string; wall?: string; clouds?: string; popup?: string; heal?: string; cloudTint: number; rain: boolean
+    walker: string; gull: string; quant: string; heavy: string; npc: string; power: string; terrain: 'basalt' | 'theatre' | 'chalk' | 'circuit' | 'parchment' | 'plant' | 'reef' | 'venue' | 'own'
+    sky: string; far: string; mid: string; sea: string; wall?: string; clouds?: string; popup?: string; cog?: string; heal?: string; cloudTint: number; rain: boolean
   }
   /** bass: shockwave. light: switches between the grey world (0) and the dream (1). voice: turns every curve upside down. paste: drops a page to stand on, two per jump. fold: joins the two creases of a pair. dash: a burst nothing can touch, recharged at once when it starts on the beat. raft: throws a plank on the water to ride and steer. cable: plugs into the nearest socket overhead and swings from it. */
-  power: { kind: 'bass' | 'light' | 'voice' | 'paste' | 'fold' | 'dash' | 'raft' | 'cable'; button: string; found: string }
+  power: { kind: 'bass' | 'light' | 'voice' | 'paste' | 'fold' | 'dash' | 'raft' | 'cable' | 'own'; button: string; found: string }
   /** What other stages gain once all five records here are found. */
   assist: string
   /** x, y, w, world. One-way ledges that exist in one world only. */
@@ -55,6 +57,8 @@ export interface StageData {
   winds?: [number, number, number, number][]
   /** Linked pans: thrown discs weigh one side down and lift the other. */
   scales?: { left: number; right: number; y: number; range: number }[]
+  /** The stage's own art, music and rules. The kinds above are 'own' when this is set. */
+  mod?: Mod
   id: string; editor: string; title: string; width: number; height: number; sea: number
   start: [number, number]
   /** x, y, w, h. Rock that blocks from every side. */
@@ -82,6 +86,6 @@ export interface StageData {
   carvings: { x: number; y: number; text: string }[]
   cave: [number, number]
   bass: [number, number]
-  boss: { x0: number; x1: number; floor: number; name: string; kind: 'metronome' | 'prompter' | 'tuner' | 'algorithm' | 'dividers' | 'press' | 'noise' | 'kit'; acts: [string, string] }
+  boss: { x0: number; x1: number; floor: number; name: string; kind: 'metronome' | 'prompter' | 'tuner' | 'algorithm' | 'dividers' | 'press' | 'noise' | 'kit' | 'own'; acts: [string, string] }
   ending: string[]
 }

@@ -4,6 +4,7 @@ import { STAGES, complete, progress } from '../stages'
 import { Pen, hash } from './art'
 import * as audio from './audio'
 import { isTouch, clearPresses, held, pressed } from './input'
+import { ready } from './StageScene'
 import { label } from './ui'
 
 /** The map: a record on the newsroom desk whose label is the Rocking.gr "R!". The white letters are the roads, with a point for every editor. */
@@ -100,7 +101,7 @@ export class HubScene extends Phaser.Scene {
   create({ from }: { from?: string } = {}) {
     console.info('rk:hub') // test/device.sh waits for this
     Object.assign(this, { clock: 0, near: -1, leaving: false, face: 1, to: -1, route: [], wide: false, enterAt: -1, crew: [] })
-    this.touch = isTouch(); clearPresses(); audio.setMood('hub'); this.beat.reset(); paint(this)
+    this.touch = isTouch(); clearPresses(); audio.setMood('hub'); this.beat.reset(); STAGES.forEach(d => ready(this, d)); paint(this)
     const pad = document.getElementById('pad'), name = (k: string, t: string) => { const b = pad?.querySelector(`[data-k=${k}]`); if (b) b.textContent = t }
     pad?.classList.remove('helper'); pad?.classList.add('hub'); name('bass', 'ΜΠΕΣ'); name('jump', 'ΧΑΡΤΗΣ')
     this.events.once('shutdown', () => name('jump', 'ΑΛΜΑ'))

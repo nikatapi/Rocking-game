@@ -69,10 +69,11 @@ seen playing 60 || { state; fail "The stage never started running"; }
 sleep 1; adb exec-out screencap -p > device-2-start.png
 hold right ran || fail "The right arrow did not move the player in the stage"
 adb logcat -d | grep -E 'rk:(stage|playing|ran)' | cut -c1-90; sleep 1
-adb exec-out screencap -p > device-3-ran.png
+# The page says the player ran; the picture has to follow. The emulator's software renderer can lag, so give it time.
+moved=; for n in $(seq 12); do adb exec-out screencap -p > device-3-ran.png; if ! cmp -s device-2-start.png device-3-ran.png; then moved=1; echo "The picture moved on look $n"; break; fi; sleep 1; done
+if [ -z "$moved" ]; then state; echo "PICTURE-START"; base64 -w 0 device-3-ran.png; echo; echo "PICTURE-END"; fail "The game runs but the picture stays the same"; fi
 adb shell input keyevent BACK; sleep 1; adb exec-out screencap -p > device-4-paused.png
 adb shell pidof $pkg || fail "App is no longer running"
 adb logcat -d > log.txt
 if grep -E "FATAL EXCEPTION|chromium.*(Uncaught|SyntaxError)" log.txt; then fail "App crashed or the page threw"; fi
 if grep -E "ANR in $pkg" log.txt; then fail "The game stopped responding"; fi
-if cmp -s device-2-start.png device-3-ran.png; then fail "Nothing moved on screen"; fi

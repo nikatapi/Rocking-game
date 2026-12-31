@@ -2,7 +2,7 @@ import type Phaser from 'phaser'
 import type { StageData } from '../stages/types'
 
 /** All graphics are painted here in code, one pixel rectangle at a time. */
-const INK = '#0d1620'
+export const INK = '#0d1620'
 export const T = 16
 export const hash = (a: number, b = 0) => { let h = (a * 374761393 + b * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296 }
 
@@ -24,8 +24,24 @@ export class Pen {
   }
 }
 
+/** A dithered sky from three or more colours, top to bottom. */
+export function skyOf(s: Phaser.Scene, key: string, stops: number[][], more?: (p: Pen) => void) {
+  const p = new Pen(480, 270), im = p.g.createImageData(480, 270), n = stops.length - 1
+  for (let y = 0; y < 270; y++) for (let x = 0; x < 480; x++) {
+    const v = Math.min(n - .01, y / 215 * n) + ((x >> 1) + y & 1 ? .08 : -.08), q = Math.max(0, Math.min(n - .01, Math.round(v * 6) / 6)), i = Math.floor(q), k = (y * 480 + x) * 4
+    for (let c = 0; c < 3; c++) im.data[k + c] = stops[i][c] + (stops[i + 1][c] - stops[i][c]) * (q - i); im.data[k + 3] = 255
+  }
+  p.g.putImageData(im, 0, 0); more?.(p); s.textures.addCanvas(key, p.cv)
+}
+export const canvas = (s: Phaser.Scene, key: string, w: number, h: number, draw: (p: Pen) => void) => { const p = new Pen(w, h); draw(p); s.textures.addCanvas(key, p.cv) }
+/** A framed gig poster on a stick, 20 by 20 inside. */
+export const poster = (s: Phaser.Scene, key: string, draw: (p: Pen) => void) => sheet(s, 'poster-' + key, 24, 40, [p => {
+  p.r(11, 28, 2, 12, '#6b4a30').r(1, 1, 22, 28, '#efe4cb'); const q = new Pen(20, 20); draw(q); p.g.drawImage(q.cv, 2, 2)
+  p.r(3, 24, 18, 1, '#3a2a30').r(5, 26, 14, 1, '#8a7560').r(11, 1, 2, 1, '#d64545')
+}])
+
 /** Frames side by side, named 0..n-1. */
-function sheet(s: Phaser.Scene, key: string, w: number, h: number, frames: ((p: Pen) => void)[], outline = true) {
+export function sheet(s: Phaser.Scene, key: string, w: number, h: number, frames: ((p: Pen) => void)[], outline = true) {
   const all = new Pen(w * frames.length, h)
   frames.forEach((fn, i) => { const p = new Pen(w, h); fn(p); if (outline) p.outline(); all.g.drawImage(p.cv, i * w, 0) })
   const t = s.textures.addCanvas(key, all.cv)!
@@ -458,10 +474,7 @@ export function makeSprites(s: Phaser.Scene) {
     p.r(1, 1, 30, 30, '#b98a3c').r(1, 1, 30, 2, '#f0cf7a').r(1, 28, 30, 3, '#7a5522').r(5, 5, 22, 22, '#86aebb').r(5, 5, 22, 8, '#a9cdd6').line(7, 20, 18, 6, '#e4f6f8', 2).line(12, 24, 24, 9, '#c9e6ea')
     p.r(10, 13, 3, mad ? 4 : 2, INK).r(19, 13, 3, mad ? 4 : 2, INK).r(12, 21, 8, mad ? 3 : 1, INK)
   }))
-  for (const k in posters) sheet(s, 'poster-' + k, 24, 40, [p => {
-    p.r(11, 28, 2, 12, '#6b4a30').r(1, 1, 22, 28, '#efe4cb'); const q = new Pen(20, 20); posters[k](q); p.g.drawImage(q.cv, 2, 2)
-    p.r(3, 24, 18, 1, '#3a2a30').r(5, 26, 14, 1, '#8a7560').r(11, 1, 2, 1, '#d64545')
-  }])
+  for (const k in posters) poster(s, k, posters[k])
   for (const k in props) sheet(s, 'prop-' + k, props[k].w, props[k].h, [props[k].draw])
   const dot = new Pen(4, 4); dot.r(0, 0, 4, 4, '#ffffff'); s.textures.addCanvas('dot', dot.cv)
   const rain = new Pen(3, 10); rain.line(2, 0, 0, 9, '#cfe6ee'); s.textures.addCanvas('rain', rain.cv)
@@ -470,7 +483,7 @@ export function makeSprites(s: Phaser.Scene) {
   s.textures.addCanvas('water', col.cv)
 }
 
-const mix = (a: number[], b: number[], t: number) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join()})`
+export const mix = (a: number[], b: number[], t: number) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join()})`
 
 export function makeBackdrops(s: Phaser.Scene) {
   const W = 480, H = 270, sky = new Pen(W, H)
@@ -702,6 +715,7 @@ export function makeTerrain(s: Phaser.Scene, d: StageData) {
   for (let c = 0; c < n; c++) {
     const key = `terrain-${d.id}-${c}`; keys.push(key); if (s.textures.exists(key)) continue
     const p = new Pen(CW, H), ox = c * CW
+    if (d.mod) { d.mod.terrain(p, d, ox, CW, H); s.textures.addCanvas(key, p.cv); continue }
     if (d.skin.terrain === 'venue') { venueChunk(p, d, ox, CW, H); s.textures.addCanvas(key, p.cv); continue }
     if (d.skin.terrain === 'reef') { reefChunk(p, d, ox, CW, H); s.textures.addCanvas(key, p.cv); continue }
     if (d.skin.terrain === 'plant') { plantChunk(p, d, ox, CW, H); s.textures.addCanvas(key, p.cv); continue }

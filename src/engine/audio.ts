@@ -1,13 +1,19 @@
 /** Everything is synthesised here. All melodies are original; nothing quotes a real recording. */
 export const EIGHTH = 0.215
-let ctx: AudioContext | null = null, master: GainNode, musicBus: GainNode, fxBus: GainNode, noise: AudioBuffer
-let drive: WaveShaperNode, droneGain: GainNode, seaGain: GainNode
+let ctx: AudioContext | null = null, master: GainNode, noise: AudioBuffer
+export let musicBus: GainNode, fxBus: GainNode, drive: WaveShaperNode
+let droneGain: GainNode, seaGain: GainNode
 export let muted = false
-export type Mood = 'title' | 'hub' | 'shore' | 'river' | 'cave' | 'boss1' | 'boss2' | 'boss3' | 'calm' | 'grey' | 'dream' | 'act1' | 'act2' | 'act3' | 'melody' | 'mirror' | 'tune1' | 'tune2' | 'tune3' | 'data' | 'server' | 'algo1' | 'algo2' | 'algo3' | 'map' | 'under' | 'carto1' | 'carto2' | 'carto3' | 'plant' | 'disco' | 'shift1' | 'shift2' | 'shift3' | 'tide' | 'storm1' | 'storm2' | 'storm3' | 'gig' | 'blast1' | 'blast2' | 'blast3'
+export type Mood = 'title' | 'hub' | 'shore' | 'river' | 'cave' | 'boss1' | 'boss2' | 'boss3' | 'calm' | 'grey' | 'dream' | 'act1' | 'act2' | 'act3' | 'melody' | 'mirror' | 'tune1' | 'tune2' | 'tune3' | 'data' | 'server' | 'algo1' | 'algo2' | 'algo3' | 'map' | 'under' | 'carto1' | 'carto2' | 'carto3' | 'plant' | 'disco' | 'shift1' | 'shift2' | 'shift3' | 'tide' | 'storm1' | 'storm2' | 'storm3' | 'gig' | 'blast1' | 'blast2' | 'blast3' | (string & {})
+/** A stage's own music: eighths per bar, the level of the drone and of the sea, and what sounds on each step. */
+export interface Song { bar: number | number[]; lv: [number, number]; play(step: number, bar: number, t: number): void }
+const songs: Record<string, Song> = {}
+export const addSongs = (more: Record<string, Song>) => { Object.assign(songs, more) }
+const barOf = (m: string) => songs[m]?.bar ?? BAR[m]
 /** Eighths per bar. A list means a new random length each bar. */
-const BAR: Record<Mood, number | number[]> = { title: 7, hub: 8, shore: 7, river: 7, cave: 7, calm: 7, boss1: 8, boss2: 7, boss3: [5, 7, 9], grey: 10, dream: 10, act1: 7, act2: 9, act3: 10, melody: 12, mirror: 12, tune1: 12, tune2: 12, tune3: 12, data: 8, server: 8, algo1: 8, algo2: 8, algo3: [6, 8, 10], map: 10, under: 10, carto1: 10, carto2: 7, carto3: [7, 10, 5], plant: 8, disco: 8, shift1: 8, shift2: 8, shift3: 8, tide: 6, storm1: 6, storm2: 6, storm3: 6, gig: 8, blast1: 8, blast2: 8, blast3: 8 }
+const BAR: Record<string, number | number[]> = { title: 7, hub: 8, shore: 7, river: 7, cave: 7, calm: 7, boss1: 8, boss2: 7, boss3: [5, 7, 9], grey: 10, dream: 10, act1: 7, act2: 9, act3: 10, melody: 12, mirror: 12, tune1: 12, tune2: 12, tune3: 12, data: 8, server: 8, algo1: 8, algo2: 8, algo3: [6, 8, 10], map: 10, under: 10, carto1: 10, carto2: 7, carto3: [7, 10, 5], plant: 8, disco: 8, shift1: 8, shift2: 8, shift3: 8, tide: 6, storm1: 6, storm2: 6, storm3: 6, gig: 8, blast1: 8, blast2: 8, blast3: 8 }
 let mood: Mood = 'title'
-const f = (m: number) => 440 * 2 ** ((m - 69) / 12)
+export const f = (m: number) => 440 * 2 ** ((m - 69) / 12)
 
 export function unlock() {
   if (ctx) { if (ctx.state !== 'running') void ctx.resume(); return }
@@ -46,11 +52,11 @@ export function background(hidden: boolean) { if (ctx) void (hidden ? ctx.suspen
 export function toggleMute() { muted = !muted; if (ctx) master.gain.setTargetAtTime(muted ? 0 : 0.8, ctx.currentTime, 0.02) }
 export function setMood(m: Mood) {
   mood = m; if (!ctx) return
-  const lv: Record<Mood, [number, number]> = { title: [.11, .1], hub: [.02, 0], shore: [.1, .1], river: [.08, .08], cave: [.15, .02], boss1: [.03, .03], boss2: [.06, .03], boss3: [.09, .04], calm: [.13, .1], grey: [0, .035], dream: [0, .02], act1: [0, .03], act2: [0, .03], act3: [0, .03], melody: [.05, .025], mirror: [.05, .025], tune1: [.03, .02], tune2: [.04, .02], tune3: [.07, .02], data: [.02, .02], server: [.06, .01], algo1: [.02, .02], algo2: [.03, .02], algo3: [.04, .02], map: [.04, .05], under: [.13, .01], carto1: [.05, .02], carto2: [.06, .02], carto3: [.08, .02], plant: [.05, .01], disco: [0, .01], shift1: [.06, .01], shift2: [.03, .01], shift3: [0, .01], tide: [.1, .1], storm1: [.1, .06], storm2: [.11, .06], storm3: [.13, .06], gig: [.04, .015], blast1: [.03, .02], blast2: [.04, .02], blast3: [.05, .03] }
-  droneGain.gain.setTargetAtTime(lv[m][0], ctx.currentTime, 0.6); seaGain.gain.setTargetAtTime(lv[m][1], ctx.currentTime, 0.6)
+  const lv: Record<string, [number, number]> = { title: [.11, .1], hub: [.02, 0], shore: [.1, .1], river: [.08, .08], cave: [.15, .02], boss1: [.03, .03], boss2: [.06, .03], boss3: [.09, .04], calm: [.13, .1], grey: [0, .035], dream: [0, .02], act1: [0, .03], act2: [0, .03], act3: [0, .03], melody: [.05, .025], mirror: [.05, .025], tune1: [.03, .02], tune2: [.04, .02], tune3: [.07, .02], data: [.02, .02], server: [.06, .01], algo1: [.02, .02], algo2: [.03, .02], algo3: [.04, .02], map: [.04, .05], under: [.13, .01], carto1: [.05, .02], carto2: [.06, .02], carto3: [.08, .02], plant: [.05, .01], disco: [0, .01], shift1: [.06, .01], shift2: [.03, .01], shift3: [0, .01], tide: [.1, .1], storm1: [.1, .06], storm2: [.11, .06], storm3: [.13, .06], gig: [.04, .015], blast1: [.03, .02], blast2: [.04, .02], blast3: [.05, .03] }
+  const v = songs[m]?.lv ?? lv[m]; droneGain.gain.setTargetAtTime(v[0], ctx.currentTime, 0.6); seaGain.gain.setTargetAtTime(v[1], ctx.currentTime, 0.6)
 }
 
-function tone(bus: AudioNode, type: OscillatorType, hz: number, t: number, len: number, vol: number, o: { cut?: number; vib?: boolean; to?: number; atk?: number } = {}) {
+export function tone(bus: AudioNode, type: OscillatorType, hz: number, t: number, len: number, vol: number, o: { cut?: number; vib?: boolean; to?: number; atk?: number } = {}) {
   if (!ctx || !Number.isFinite(hz)) return // A wrong note must never stop the game loop.
   const osc = ctx.createOscillator(), g = ctx.createGain(); osc.type = type; osc.frequency.setValueAtTime(hz, t)
   if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t + len)
@@ -59,16 +65,16 @@ function tone(bus: AudioNode, type: OscillatorType, hz: number, t: number, len: 
   if (o.cut) { const l = ctx.createBiquadFilter(); l.type = 'lowpass'; l.frequency.setValueAtTime(o.cut, t); l.frequency.exponentialRampToValueAtTime(Math.max(90, o.cut * .25), t + len); osc.connect(l); l.connect(g) } else osc.connect(g)
   g.connect(bus); osc.start(t); osc.stop(t + len + 0.05)
 }
-function hiss(bus: AudioNode, t: number, len: number, vol: number, type: BiquadFilterType, hz: number) {
+export function hiss(bus: AudioNode, t: number, len: number, vol: number, type: BiquadFilterType, hz: number) {
   if (!ctx) return
   const s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise
   b.type = type; b.frequency.value = hz; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0008, t + len)
   s.connect(b); b.connect(g); g.connect(bus); s.start(t, Math.random()); s.stop(t + len + .02)
 }
-const kick = (t: number, v = .8) => tone(musicBus, 'sine', 130, t, .22, v, { to: 38 })
-const snare = (t: number, v = .3) => { hiss(musicBus, t, .15, v, 'highpass', 1400); tone(musicBus, 'triangle', 190, t, .09, v, { to: 110 }) }
-const hat = (t: number, v = .07) => hiss(musicBus, t, .04, v, 'highpass', 7500)
-const bassNote = (m: number, t: number, v = .42, len = .34) => { tone(musicBus, 'sawtooth', f(m), t, len, v, { cut: 1100 }); tone(musicBus, 'sine', f(m), t, len, v * .8) }
+export const kick = (t: number, v = .8) => tone(musicBus, 'sine', 130, t, .22, v, { to: 38 })
+export const snare = (t: number, v = .3) => { hiss(musicBus, t, .15, v, 'highpass', 1400); tone(musicBus, 'triangle', 190, t, .09, v, { to: 110 }) }
+export const hat = (t: number, v = .07) => hiss(musicBus, t, .04, v, 'highpass', 7500)
+export const bassNote = (m: number, t: number, v = .42, len = .34) => { tone(musicBus, 'sawtooth', f(m), t, len, v, { cut: 1100 }); tone(musicBus, 'sine', f(m), t, len, v * .8) }
 
 const _ = 0
 // 7/8, eight bars, D dorian/aeolian
@@ -85,7 +91,7 @@ export class Beat {
   acc = 0; step = -1; bar = 0; len = 7
   constructor(public onStep: (step: number, bar: number) => void = () => {}) {}
   reset() { this.acc = EIGHTH; this.step = -1; this.bar = 0; this.len = this.pick() }
-  pick() { const n = BAR[mood]; return Array.isArray(n) ? n[Math.floor(Math.random() * n.length)] : n }
+  pick() { const n = barOf(mood); return Array.isArray(n) ? n[Math.floor(Math.random() * n.length)] : n }
   update(dt: number) {
     this.acc += Math.min(dt, .1)
     while (this.acc >= EIGHTH) {
@@ -99,8 +105,9 @@ export class Beat {
 }
 function play(step: number, bar: number, t: number) {
   // The mood can change mid-bar, so a 9-beat boss bar may still be running when a 7-beat tune takes over.
-  const s = Array.isArray(BAR[mood]) ? step : step % (BAR[mood] as number)
+  const len = barOf(mood), s = Array.isArray(len) ? step : step % len
   const b = bar % 8, long = bar % 16 >= 8
+  if (songs[mood]) return songs[mood].play(s, bar, t)
   if (mood === 'grey' || mood === 'dream' || mood.startsWith('act')) return theatre(s, b, bar, t)
   if (mood === 'melody' || mood === 'mirror' || mood.startsWith('tune')) return twins(s, bar, t)
   if (mood === 'tide' || mood.startsWith('storm')) return surge(s, bar, t)
@@ -277,7 +284,7 @@ function machine(s: number, bar: number, t: number) {
 }
 function lead(m: number, t: number, v: number) { if (m) { tone(musicBus, 'triangle', f(m + 12), t, .62, v, { vib: true, atk: .04 }); tone(musicBus, 'square', f(m), t, .4, v * .16, { atk: .04 }) } }
 
-const at = () => (ctx ? ctx.currentTime : 0)
+export const at = () => (ctx ? ctx.currentTime : 0)
 export const sfx = {
   plug: () => { tone(fxBus, 'square', 90, at(), .05, .2); hiss(fxBus, at(), .05, .25, 'highpass', 2500); tone(drive, 'sawtooth', f(52), at() + .03, .3, .16) },
   unplug: () => { hiss(fxBus, at(), .09, .16, 'bandpass', 1500); tone(fxBus, 'triangle', 240, at(), .12, .14, { to: 520 }) },
